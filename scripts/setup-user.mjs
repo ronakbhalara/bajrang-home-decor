@@ -2,12 +2,11 @@ import { hashPassword } from "../src/lib/password.mjs";
 
 const apiKey = process.env.NEXT_PUBLIC_FIREBASE_API_KEY;
 const projectId = process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID;
-const email = process.env.ADMIN_EMAIL;
-const password = process.env.ADMIN_PASSWORD;
+const [email, password] = process.argv.slice(2);
 
 if (!apiKey || !projectId || !email || !password) {
   throw new Error(
-    "NEXT_PUBLIC_FIREBASE_API_KEY, NEXT_PUBLIC_FIREBASE_PROJECT_ID, ADMIN_EMAIL and ADMIN_PASSWORD are required.",
+    "Usage: npm run setup-user -- <email> <password>. Firebase configuration must be present in .env.local.",
   );
 }
 

@@ -20,22 +20,31 @@ Professional Next.js admin panel for Bajrang Home Decor estimates.
    CLOUDINARY_API_SECRET=
    ```
 
-3. Create the Firestore admin user:
+3. Add a server-only session secret to `.env.local`:
 
    ```bash
-   npm run setup-user
+   ADMIN_SESSION_SECRET=<long-random-secret>
+   ```
+
+   Keep this value private and do not reuse the admin password.
+
+4. Create the Firestore admin user:
+
+   ```bash
+   npm run setup-user -- admin@example.com your-password
    ```
 
    This creates or updates `users/admin` with email, role and a salted scrypt
-   password hash. The original password is never written to Firestore.
+   password hash. The original password is never written to Firestore and
+   admin credentials do not need to be stored in `.env.local`.
 
-4. Deploy Firestore rules:
+5. Deploy Firestore rules:
 
    ```bash
    firebase deploy --only firestore:rules
    ```
 
-5. Start the application:
+6. Start the application:
 
    ```bash
    npm run dev
