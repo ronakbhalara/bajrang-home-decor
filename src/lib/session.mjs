@@ -3,7 +3,7 @@ import {
   timingSafeEqual,
 } from "crypto";
 
-const getSessionSecret = () => process.env.ADMIN_SESSION_SECRET;
+const getSessionSecret = () => process.env.ADMIN_SESSION_SECRET_KEY;
 
 const encode = (value) =>
   Buffer.from(value, "utf8").toString("base64url");
@@ -14,7 +14,7 @@ const decode = (value) =>
 export function createSessionToken(email, maxAgeSeconds = 60 * 60 * 24 * 7) {
   const secret = getSessionSecret();
   if (!secret) {
-    throw new Error("ADMIN_SESSION_SECRET is required.");
+    throw new Error("ADMIN_SESSION_SECRET_KEY is required.");
   }
 
   const expiresAt = Date.now() + maxAgeSeconds * 1000;

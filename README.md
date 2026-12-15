@@ -23,7 +23,7 @@ Professional Next.js admin panel for Bajrang Home Decor estimates.
 3. Add a server-only session secret to `.env.local`:
 
    ```bash
-   ADMIN_SESSION_SECRET=<long-random-secret>
+   ADMIN_SESSION_SECRET_KEY=<long-random-secret>
    ```
 
    Keep this value private and do not reuse the admin password.
