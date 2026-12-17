@@ -1,10 +1,12 @@
 "use client";
 
 /* eslint-disable @next/next/no-img-element */
-import { useEffect, useMemo, useRef, useState } from "react";
+import { Fragment, useEffect, useMemo, useRef, useState } from "react";
+import { useRouter } from "next/navigation";
 import {
   Camera,
   Download,
+  FileCheck,
   Plus,
   Printer,
   Save,
@@ -20,12 +22,29 @@ import { useAuth } from "@/context/AuthContext";
 import {
   calculateGrandTotal,
   calculateItemAmount,
+  calculatePayable,
   createEmptyItem,
+  createHeading,
   formatCurrency,
+  getQuantityNumber,
+  getVisibleItems,
+  groupItems,
+  isHeading,
+  serializeQuantity,
 } from "@/lib/format";
-import { createEstimate, updateEstimate } from "@/lib/firestore";
+import {
+  createEstimate,
+  getNextBillNumber,
+  updateEstimate,
+} from "@/lib/firestore";
 import { compressImage } from "@/lib/image";
 import { toWhatsAppNumber } from "@/lib/phone";
+import {
+  createPhotoGroup,
+  getPhotoGroups,
+  groupPhotos,
+  isInGroup,
+} from "@/lib/photo-groups";
 import { shareOnWhatsApp } from "@/lib/share";
 import {
   deleteEstimateImage,
@@ -51,11 +70,10 @@ const getToday = () =>
     .toISOString()
     .slice(0, 10);
 
-const getEstimateNumber = () =>
-  String(Math.floor(1000 + Math.random() * 9000));
-
 const normalizeItems = (items) =>
   (items?.length ? items : [createEmptyItem()]).map((item) => {
+    if (isHeading(item)) return { ...item, id: item.id || crypto.randomUUID() };
+
     const normalizedItem = { ...item };
     delete normalizedItem.unit;
 
@@ -69,29 +87,41 @@ const normalizeItems = (items) =>
   });
 
 const isBlankItem = (item) =>
+  !isHeading(item) &&
   !item.description.trim() && item.quantity === "" && item.rate === "";
 
 const isCompleteItem = (item) =>
+  !isHeading(item) &&
   Boolean(item.description.trim()) && item.quantity !== "" && item.rate !== "";
 
 // Keeps an empty row ready as soon as the last item is filled in.
 const withNextRow = (items) =>
-  isCompleteItem(items[items.length - 1])
+  isHeading(items[items.length - 1]) || isCompleteItem(items[items.length - 1])
     ? [...items, createEmptyItem()]
     : items;
 
+// Rooms without items are left out.
 const serializeItems = (items) =>
-  items.filter((item) => !isBlankItem(item)).map(({ description, quantity, rate, amount }) => ({
-    description: description.trim(),
-    quantity: Number(quantity),
-    rate: Number(rate),
-    amount: Number(amount),
-  }));
+  groupItems(items.filter((item) => !isBlankItem(item)))
+    .filter((group) => group.items.length)
+    .flatMap(({ heading, items: groupedItems }) => [
+      ...(heading
+        ? [{ type: heading.type, description: heading.description.trim() }]
+        : []),
+      ...groupedItems.map(({ description, quantity, rate, amount }) => ({
+        description: description.trim(),
+        quantity: serializeQuantity(quantity),
+        rate: Number(rate),
+        amount: Number(amount),
+      })),
+    ]);
 
 export default function EstimateForm({
   initialEstimate = null,
   mode = "create",
+  finalBill = false,
 }) {
+  const router = useRouter();
   const { user } = useAuth();
   const readOnly = mode === "view";
   const [estimateId, setEstimateId] = useState(
@@ -104,22 +134,39 @@ export default function EstimateForm({
     initialEstimate?.customerPhone || "",
   );
   const [address, setAddress] = useState(initialEstimate?.address || "");
-  const [estimateNumber, setEstimateNumber] = useState(
-    initialEstimate?.estimateNumber || getEstimateNumber(),
+  // The next number of the series, used until another one is typed.
+  const [nextNumber, setNextNumber] = useState("");
+  const [typedNumber, setTypedNumber] = useState(
+    mode === "create" ? null : initialEstimate?.estimateNumber || "",
   );
+  const estimateNumber = typedNumber ?? nextNumber;
   const [date, setDate] = useState(initialEstimate?.date || getToday());
   const [items, setItems] = useState(() => {
     const initialItems = normalizeItems(initialEstimate?.items);
     return readOnly ? initialItems : withNextRow(initialItems);
   });
+  // A final bill is the same estimate with a discount, an advance and photos.
+  const [isFinalBill, setIsFinalBill] = useState(
+    finalBill || Boolean(initialEstimate?.isFinalBill),
+  );
+  const [discount, setDiscount] = useState(initialEstimate?.discount || "");
+  const [advanceAmount, setAdvanceAmount] = useState(
+    initialEstimate?.advanceAmount || "",
+  );
   const [existingImages, setExistingImages] = useState(
     initialEstimate?.images || [],
   );
   const [removedExistingImages, setRemovedExistingImages] = useState([]);
   const [newImages, setNewImages] = useState([]);
-  const [preparingCount, setPreparingCount] = useState(0);
-  const [cameraOpen, setCameraOpen] = useState(false);
+  // Photos are printed in groups, each with one note beside it.
+  const [photoGroups, setPhotoGroups] = useState(() =>
+    getPhotoGroups(initialEstimate),
+  );
+  // The group of every photo that is still being made smaller.
+  const [preparing, setPreparing] = useState([]);
+  const [cameraGroupId, setCameraGroupId] = useState("");
   const cameraInputRef = useRef(null);
+  const cameraInputGroupRef = useRef("");
   // Uploads of unsaved photos, by preview URL. They start as soon as a photo
   // is added so that saving does not have to wait for them.
   const uploadsRef = useRef(new Map());
@@ -133,13 +180,29 @@ export default function EstimateForm({
     setCustomerName("");
     setCustomerPhone("");
     setAddress("");
-    setEstimateNumber(getEstimateNumber());
+    setNextNumber("");
+    setTypedNumber(null);
     setDate(getToday());
     setItems([createEmptyItem()]);
     setExistingImages([]);
     setRemovedExistingImages([]);
     setNewImages([]);
+    setPhotoGroups(getPhotoGroups(null));
   };
+
+  useEffect(() => {
+    if (mode !== "create") return;
+    let active = true;
+    getNextBillNumber()
+      .then((number) => {
+        if (active) setNextNumber(String(number));
+      })
+      // Saving asks for the number again and reports a failure.
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, [mode, estimateId]);
 
   useEffect(() => {
     if (!printEstimate) return;
@@ -178,6 +241,16 @@ export default function EstimateForm({
 
   const grandTotal = useMemo(() => calculateGrandTotal(items), [items]);
 
+  const groups = groupItems(getVisibleItems(items, isFinalBill));
+  const hasRooms = groups.some(({ heading }) => heading);
+
+  const payable = calculatePayable({
+    grandTotal,
+    isFinalBill,
+    discount,
+    advanceAmount,
+  });
+
   const documentEstimate = useMemo(
     () => ({
       id: estimateId,
@@ -188,34 +261,42 @@ export default function EstimateForm({
       date,
       items: serializeItems(items),
       grandTotal,
+      isFinalBill,
+      discount: Number(discount),
+      advanceAmount: Number(advanceAmount),
+      photoGroups,
       images: [
         ...keptExistingImages,
         ...newImages.map((image) => ({
           imageUrl: image.previewUrl,
           storagePath: image.previewUrl,
           fileName: image.file.name,
+          groupId: image.groupId,
         })),
       ],
     }),
     [
       address,
+      advanceAmount,
       customerName,
       customerPhone,
       date,
+      discount,
       estimateId,
       estimateNumber,
       grandTotal,
+      isFinalBill,
       items,
       keptExistingImages,
       newImages,
+      photoGroups,
     ],
   );
 
   const updateItem = (id, field, value) => {
     if (
-      (field === "quantity" || field === "rate") &&
-      value !== "" &&
-      Number(value) < 0
+      (field === "quantity" && value.trim().startsWith("-")) ||
+      (field === "rate" && Number(value) < 0)
     ) {
       toast.error("Quantity and rate cannot be negative.");
       return;
@@ -235,8 +316,30 @@ export default function EstimateForm({
     );
   };
 
-  const addItem = () => {
-    setItems((currentItems) => [...currentItems, createEmptyItem()]);
+  // Adds the item at the end of the room whose last row is given.
+  const addItem = (lastRowId) => {
+    setItems((currentItems) => {
+      const index = currentItems.findIndex((item) => item.id === lastRowId);
+      return [
+        ...currentItems.slice(0, index + 1),
+        createEmptyItem(),
+        ...currentItems.slice(index + 1),
+      ];
+    });
+  };
+
+  const addRoom = () => {
+    setItems((currentItems) => {
+      // The empty row kept ready at the end moves into the new room.
+      const keptItems = isBlankItem(currentItems.at(-1))
+        ? currentItems.slice(0, -1)
+        : currentItems;
+      return [
+        ...keptItems,
+        { ...createHeading(), isNew: true },
+        createEmptyItem(),
+      ];
+    });
   };
 
   const removeItem = (id) => {
@@ -270,7 +373,7 @@ export default function EstimateForm({
       : upload.request.catch(() => startUpload(image));
   };
 
-  const addPhotos = async (files) => {
+  const addPhotos = async (files, groupId) => {
     const validFiles = files.filter((file) => {
       if (!allowedImageTypes.includes(file.type)) {
         toast.error(
@@ -287,7 +390,7 @@ export default function EstimateForm({
 
     if (!validFiles.length) return;
 
-    setPreparingCount((current) => current + validFiles.length);
+    setPreparing((current) => [...current, ...validFiles.map(() => groupId)]);
     let originalSize = 0;
     let finalSize = 0;
     // One at a time: several full-size photos at once can exhaust a phone.
@@ -299,13 +402,20 @@ export default function EstimateForm({
         }
         originalSize += original.size;
         finalSize += file.size;
-        const image = { file, previewUrl: URL.createObjectURL(file) };
+        const image = {
+          file,
+          previewUrl: URL.createObjectURL(file),
+          groupId,
+        };
         startUpload(image);
         setNewImages((current) => [...current, image]);
       } catch (error) {
         toast.error(error?.message || `${original.name} could not be added.`);
       } finally {
-        setPreparingCount((current) => current - 1);
+        setPreparing((current) => {
+          const index = current.indexOf(groupId);
+          return current.filter((_, position) => position !== index);
+        });
       }
     }
 
@@ -316,19 +426,20 @@ export default function EstimateForm({
     }
   };
 
-  const handleFiles = (event) => {
+  const handleFiles = (event, groupId) => {
     const files = [...event.target.files];
     event.target.value = "";
-    addPhotos(files);
+    addPhotos(files, groupId);
   };
 
-  const openCamera = () => {
+  const openCamera = (groupId) => {
     // Phones take better photos with their own camera app.
     const isTouchDevice = window.matchMedia("(pointer: coarse)").matches;
     if (isTouchDevice || !navigator.mediaDevices?.getUserMedia) {
+      cameraInputGroupRef.current = groupId;
       cameraInputRef.current.click();
     } else {
-      setCameraOpen(true);
+      setCameraGroupId(groupId);
     }
   };
 
@@ -348,27 +459,71 @@ export default function EstimateForm({
     setRemovedExistingImages((current) => [...current, image]);
   };
 
+  const updatePhotoNote = (groupId, note) => {
+    setPhotoGroups((current) =>
+      current.map((group) => (group.id === groupId ? { ...group, note } : group)),
+    );
+  };
+
+  const addPhotoGroup = () => {
+    setPhotoGroups((current) => [...current, createPhotoGroup()]);
+  };
+
+  const removePhotoGroup = (group) => {
+    keptExistingImages
+      .filter((image) => isInGroup(image, group))
+      .forEach(removeExistingImage);
+    newImages
+      .filter((image) => isInGroup(image, group))
+      .forEach((image) => removeNewImage(image.previewUrl));
+    setPhotoGroups((current) => current.filter(({ id }) => id !== group.id));
+  };
+
+  const usesSeries =
+    mode === "create" &&
+    (typedNumber === null ||
+      (nextNumber !== "" && typedNumber.trim() === nextNumber));
+
   const validate = () => {
     if (!customerName.trim()) return "Customer name is required.";
     if (customerPhone.trim() && !toWhatsAppNumber(customerPhone)) {
       return "Enter a valid 10-digit mobile number.";
     }
     if (!address.trim()) return "Customer address is required.";
-    if (!estimateNumber.trim()) return "Bill number is required.";
+    if (!usesSeries && !estimateNumber.trim()) return "Bill number is required.";
     if (!date) return "Bill date is required.";
-    const filledItems = items.filter((item) => !isBlankItem(item));
+    if (
+      groups.some(
+        ({ heading, items: groupedItems }) =>
+          heading &&
+          !heading.description.trim() &&
+          groupedItems.some((item) => !isBlankItem(item)),
+      )
+    ) {
+      return "Every room needs a name.";
+    }
+    const filledItems = items.filter(
+      (item) => !isHeading(item) && !isBlankItem(item),
+    );
     if (
       !filledItems.length ||
       filledItems.some(
         (item) =>
           !item.description.trim() ||
-          item.quantity === "" ||
-          Number(item.quantity) <= 0 ||
+          getQuantityNumber(item.quantity) <= 0 ||
           item.rate === "" ||
           Number(item.rate) < 0,
       )
     ) {
-      return "Every item needs a description, positive quantity and valid rate.";
+      return "Every item needs a description, a quantity such as 2 or 2 mt, and a valid rate.";
+    }
+    if (isFinalBill) {
+      if (Number(discount) < 0 || Number(advanceAmount) < 0) {
+        return "Discount and advance cannot be negative.";
+      }
+      if (payable < 0) {
+        return "Discount and advance cannot be more than the bill amount.";
+      }
     }
     return "";
   };
@@ -393,23 +548,39 @@ export default function EstimateForm({
       );
       // Finished uploads are kept, so saving again only repeats failed ones.
       if (failedUpload) throw failedUpload.reason;
-      const uploadedImages = uploadResults.map((result) => result.value);
+      const uploadedImages = uploadResults.map((result, index) => ({
+        ...result.value,
+        groupId: newImages[index].groupId,
+      }));
+      const images = [...keptExistingImages, ...uploadedImages];
 
       const payload = {
         customerName: customerName.trim(),
         customerPhone: customerPhone.trim(),
         address: address.trim(),
-        estimateNumber: estimateNumber.trim(),
+        // Left empty, the number is assigned while saving, so a bill saved on
+        // another device in the meantime cannot get the same one.
+        estimateNumber: usesSeries ? "" : estimateNumber.trim(),
         date,
         items: serializeItems(items),
         grandTotal,
-        images: [...keptExistingImages, ...uploadedImages],
+        ...(isFinalBill && {
+          isFinalBill,
+          discount: Number(discount),
+          advanceAmount: Number(advanceAmount),
+          photoGroups: groupPhotos(photoGroups, images).map(({ id, note }) => ({
+            id,
+            note: note.trim(),
+          })),
+        }),
+        images,
       };
 
+      let savedNumber = payload.estimateNumber;
       if (mode === "edit") {
         await updateEstimate(estimateId, payload);
       } else {
-        await createEstimate(payload, estimateId);
+        savedNumber = await createEstimate(payload, estimateId);
       }
       firestoreSaved = true;
       uploadsRef.current.clear();
@@ -421,8 +592,11 @@ export default function EstimateForm({
         setExistingImages(payload.images);
         setRemovedExistingImages([]);
         setNewImages([]);
+        // Go on with an empty form, as after a new estimate.
+        router.replace("/admin/estimate");
       } else {
         resetCreateForm();
+        window.scrollTo(0, 0);
       }
 
       if (removedExistingImages.length) {
@@ -433,10 +607,30 @@ export default function EstimateForm({
         );
       }
 
+      const savedLabel = isFinalBill
+        ? "Final bill saved."
+        : mode === "edit"
+          ? "Estimate updated."
+          : "Estimate saved.";
       toast.success(
-        mode === "edit"
-          ? "Estimate updated successfully."
-          : "Estimate saved successfully.",
+        (current) => (
+          <span>
+            {savedLabel} Bill no. {savedNumber}
+            <button
+              type="button"
+              className="toast-link"
+              onClick={() => {
+                toast.dismiss(current.id);
+                router.push(
+                  `/admin/estimate?id=${estimateId}&${isFinalBill ? "view" : "final"}=1`,
+                );
+              }}
+            >
+              {isFinalBill ? "Open final bill" : "Make final bill"}
+            </button>
+          </span>
+        ),
+        { duration: 10000 },
       );
     } catch (error) {
       toast.error(
@@ -463,16 +657,42 @@ export default function EstimateForm({
     setPrintEstimate({ ...documentEstimate, nonce: Date.now() });
   };
 
+  const renderAddItem = (lastRowId) => (
+    <button
+      type="button"
+      className="add-item-button"
+      onClick={() => addItem(lastRowId)}
+    >
+      <Plus size={18} />
+      Add item
+    </button>
+  );
+
+  // Each room has its own button to add items.
+  const addButtons = readOnly ? null : (
+    <>
+      {!hasRooms ? renderAddItem(items.at(-1).id) : null}
+      {!isFinalBill ? (
+        <button type="button" className="add-item-button" onClick={addRoom}>
+          <Plus size={18} />
+          Add Group
+        </button>
+      ) : null}
+    </>
+  );
+
   return (
     <div className="estimate-page">
       <div className="page-heading">
         <div>
           <h1>
-            {readOnly
-              ? "View estimate"
-              : mode === "edit"
-                ? "Edit estimate"
-                : "New estimate"}
+            {isFinalBill
+              ? "Final bill"
+              : readOnly
+                ? "View estimate"
+                : mode === "edit"
+                  ? "Edit estimate"
+                  : "New estimate"}
           </h1>
         </div>
         <div className="heading-actions">
@@ -488,6 +708,21 @@ export default function EstimateForm({
             <Share2 size={18} />
             WhatsApp
           </button>
+          {mode !== "create" && !isFinalBill ? (
+            <button
+              type="button"
+              className="button primary"
+              onClick={() =>
+                // While editing, the form only switches, so nothing typed is lost.
+                readOnly
+                  ? router.push(`/admin/estimate?id=${estimateId}&final=1`)
+                  : setIsFinalBill(true)
+              }
+            >
+              <FileCheck size={18} />
+              Final bill
+            </button>
+          ) : null}
         </div>
       </div>
 
@@ -496,10 +731,10 @@ export default function EstimateForm({
           <div className="form-grid">
             <div className="field field-customer">
               <label htmlFor="customerName">M/s, customer name</label>
-              <input
+              <GujaratiInput
                 id="customerName"
                 value={customerName}
-                onChange={(event) => setCustomerName(event.target.value)}
+                onChange={setCustomerName}
                 disabled={readOnly}
                 placeholder="Enter customer name"
               />
@@ -522,16 +757,17 @@ export default function EstimateForm({
               <input
                 id="estimateNumber"
                 value={estimateNumber}
-                onChange={(event) => setEstimateNumber(event.target.value)}
+                onChange={(event) => setTypedNumber(event.target.value)}
                 disabled={readOnly}
               />
             </div>
             <div className="field field-address">
               <label htmlFor="address">Address</label>
-              <textarea
+              <GujaratiInput
+                multiline
                 id="address"
                 value={address}
-                onChange={(event) => setAddress(event.target.value)}
+                onChange={setAddress}
                 disabled={readOnly}
                 placeholder="Enter complete customer address"
                 rows={1}
@@ -555,7 +791,7 @@ export default function EstimateForm({
                 <tr>
                   <th>No.</th>
                   <th>Description</th>
-                  <th>Qty</th>
+                  <th>Qty / Unit</th>
                   <th>Rate</th>
                   <th>Amount</th>
                   {!readOnly ? (
@@ -566,84 +802,162 @@ export default function EstimateForm({
                 </tr>
               </thead>
               <tbody>
-                {items.map((item, index) => (
-                  <tr key={item.id}>
-                    <td className="number-cell">{index + 1}</td>
-                    <td className="description-cell">
-                      <GujaratiInput
-                        value={item.description}
-                        onChange={(value) =>
-                          updateItem(item.id, "description", value)
-                        }
-                        disabled={readOnly}
-                        placeholder={readOnly ? "" : "Type an item, e.g. sofa"}
-                        aria-label={`Item ${index + 1} description`}
-                      />
-                    </td>
-                    <td data-label="Qty">
-                      <input
-                        type="number"
-                        inputMode="decimal"
-                        aria-label={`Item ${index + 1} quantity`}
-                        min="0"
-                        step="0.01"
-                        value={item.quantity}
-                        onChange={(event) =>
-                          updateItem(item.id, "quantity", event.target.value)
-                        }
-                        disabled={readOnly}
-                      />
-                    </td>
-                    <td data-label="Rate">
-                      <input
-                        type="number"
-                        inputMode="decimal"
-                        aria-label={`Item ${index + 1} rate`}
-                        min="0"
-                        step="0.01"
-                        value={item.rate}
-                        onChange={(event) =>
-                          updateItem(item.id, "rate", event.target.value)
-                        }
-                        disabled={readOnly}
-                      />
-                    </td>
-                    <td className="amount-cell" data-label="Amount">
-                      {formatCurrency(item.amount)}
-                    </td>
-                    {!readOnly ? (
-                      <td className="action-cell">
-                        <button
-                          type="button"
-                          className="remove-row"
-                          onClick={() => removeItem(item.id)}
-                          disabled={items.length === 1}
-                          aria-label={`Remove item ${index + 1}`}
-                        >
-                          <Trash2 size={18} />
-                        </button>
-                      </td>
+                {groups.map(({ heading, items: groupedItems, total }) => (
+                  <Fragment key={heading?.id || "first"}>
+                    {heading ? (
+                      <tr className="room-row">
+                        <td colSpan={5} className="room-cell">
+                          <GujaratiInput
+                            value={heading.description}
+                            onChange={(value) =>
+                              updateItem(heading.id, "description", value)
+                            }
+                            disabled={readOnly}
+                            autoFocus={heading.isNew}
+                            placeholder="Room name, e.g. Bed room"
+                            aria-label="Room name"
+                          />
+                        </td>
+                        {!readOnly ? (
+                          <td className="action-cell">
+                            <button
+                              type="button"
+                              className="remove-row"
+                              onClick={() => removeItem(heading.id)}
+                              aria-label="Remove room name"
+                              title="Remove room name (items stay)"
+                            >
+                              <Trash2 size={18} />
+                            </button>
+                          </td>
+                        ) : null}
+                      </tr>
                     ) : null}
-                  </tr>
+                    {groupedItems.map((item, index) => (
+                      <tr key={item.id}>
+                        <td className="number-cell">{index + 1}</td>
+                        <td className="description-cell">
+                          <GujaratiInput
+                            value={item.description}
+                            onChange={(value) =>
+                              updateItem(item.id, "description", value)
+                            }
+                            disabled={readOnly}
+                            placeholder={readOnly ? "" : "Type an item, e.g. sofa"}
+                            aria-label={`Item ${index + 1} description`}
+                          />
+                        </td>
+                        <td data-label="Qty / Unit">
+                          <input
+                            type="text"
+                            autoComplete="off"
+                            maxLength={14}
+                            placeholder={readOnly ? "" : "2 mt"}
+                            aria-label={`Item ${index + 1} quantity and unit`}
+                            value={item.quantity}
+                            onChange={(event) =>
+                              updateItem(item.id, "quantity", event.target.value)
+                            }
+                            disabled={readOnly}
+                          />
+                        </td>
+                        <td data-label="Rate">
+                          <input
+                            type="number"
+                            inputMode="decimal"
+                            aria-label={`Item ${index + 1} rate`}
+                            min="0"
+                            step="0.01"
+                            value={item.rate}
+                            onChange={(event) =>
+                              updateItem(item.id, "rate", event.target.value)
+                            }
+                            disabled={readOnly}
+                          />
+                        </td>
+                        <td className="amount-cell" data-label="Amount">
+                          {formatCurrency(item.amount)}
+                        </td>
+                        {!readOnly ? (
+                          <td className="action-cell">
+                            <button
+                              type="button"
+                              className="remove-row"
+                              onClick={() => removeItem(item.id)}
+                              disabled={items.length === 1}
+                              aria-label={`Remove item ${index + 1}`}
+                            >
+                              <Trash2 size={18} />
+                            </button>
+                          </td>
+                        ) : null}
+                      </tr>
+                    ))}
+                    {heading ? (
+                      <tr className="room-total-row">
+                        <td colSpan={3}>
+                          <div>
+                            {!readOnly
+                              ? renderAddItem((groupedItems.at(-1) || heading).id)
+                              : null}
+                            <span>{heading.description}</span>
+                          </div>
+                        </td>
+                        <th scope="row">Total</th>
+                        <td className="amount-cell">{formatCurrency(total)}</td>
+                        {!readOnly ? <td className="action-cell" /> : null}
+                      </tr>
+                    ) : null}
+                  </Fragment>
                 ))}
               </tbody>
               <tfoot>
+                {isFinalBill ? (
+                  <>
+                    <tr className="adjustment-row">
+                      <td colSpan={3} className="add-item-cell">
+                        {addButtons}
+                      </td>
+                      <th scope="row">Sub Total</th>
+                      <td className="amount-cell">
+                        {formatCurrency(grandTotal)}
+                      </td>
+                      {!readOnly ? <td className="action-cell" /> : null}
+                    </tr>
+                    {[
+                      ["advanceAmount", "Advance", advanceAmount, setAdvanceAmount],
+                      ["discount", "Discount", discount, setDiscount],
+                    ].map(([id, label, value, setValue]) => (
+                      <tr className="adjustment-row" key={id}>
+                        <td colSpan={3} className="add-item-cell" />
+                        <th scope="row">
+                          <label htmlFor={id}>{label}</label>
+                        </th>
+                        <td>
+                          <input
+                            id={id}
+                            type="number"
+                            inputMode="decimal"
+                            min="0"
+                            step="0.01"
+                            placeholder="0"
+                            value={value}
+                            onChange={(event) => setValue(event.target.value)}
+                            disabled={readOnly}
+                          />
+                        </td>
+                        {!readOnly ? <td className="action-cell" /> : null}
+                      </tr>
+                    ))}
+                  </>
+                ) : null}
                 <tr className="grand-total">
                   <td colSpan={3} className="add-item-cell">
-                    {!readOnly ? (
-                      <button
-                        type="button"
-                        className="add-item-button"
-                        onClick={addItem}
-                      >
-                        <Plus size={18} />
-                        Add item
-                      </button>
-                    ) : null}
+                    {isFinalBill ? null : addButtons}
                   </td>
                   <th scope="row">TOTAL</th>
                   <td className="grand-total-amount">
-                    <strong>{formatCurrency(grandTotal)}</strong>
+                    <strong>{formatCurrency(payable)}</strong>
                   </td>
                   {!readOnly ? <td className="action-cell" /> : null}
                 </tr>
@@ -651,22 +965,132 @@ export default function EstimateForm({
             </table>
           </div>
 
-          {!readOnly ? (
+          {/* Photos belong to the final bill. Older estimates may have some,
+              which can still be seen and removed. */}
+          {!readOnly && (isFinalBill || existingImages.length) ? (
             <div className="image-upload-section">
               <div className="section-heading">
                 <div>
                   <h2>Customer images</h2>
-                  <p>JPG, PNG or WEBP. Large photos are made smaller automatically.</p>
+                  {isFinalBill ? (
+                    <p>
+                      Each group is printed with its photos on the left and its
+                      note on the right.
+                    </p>
+                  ) : null}
                 </div>
-                <div className="image-actions">
+              </div>
+
+              {photoGroups.map((group, index) => (
+                <div className="photo-group-card" key={group.id}>
+                  {isFinalBill ? (
+                    <div className="photo-group-actions">
+                      <button
+                        type="button"
+                        className="button secondary"
+                        onClick={() => openCamera(group.id)}
+                        disabled={saving}
+                      >
+                        <Camera size={18} />
+                        Take photo
+                      </button>
+                      <label className="button secondary upload-button">
+                        <UploadCloud size={18} />
+                        Upload images
+                        <input
+                          type="file"
+                          accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp"
+                          multiple
+                          aria-label={`Upload images to group ${index + 1}`}
+                          onChange={(event) => handleFiles(event, group.id)}
+                          disabled={saving}
+                        />
+                      </label>
+                      {photoGroups.length > 1 ? (
+                        <button
+                          type="button"
+                          className="remove-row"
+                          onClick={() => removePhotoGroup(group)}
+                          disabled={saving || preparing.includes(group.id)}
+                          aria-label={`Remove photo group ${index + 1}`}
+                          title="Remove group with its photos"
+                        >
+                          <Trash2 size={18} />
+                        </button>
+                      ) : null}
+                    </div>
+                  ) : null}
+
+                  <div className="image-grid">
+                    {keptExistingImages
+                      .filter((image) => isInGroup(image, group))
+                      .map((image) => (
+                        <div className="image-card" key={image.storagePath}>
+                          <img src={image.imageUrl} alt={image.fileName} />
+                          <button
+                            type="button"
+                            onClick={() => removeExistingImage(image)}
+                            disabled={saving}
+                            aria-label={`Remove ${image.fileName}`}
+                          >
+                            <Trash2 size={16} />
+                          </button>
+                        </div>
+                      ))}
+                    {newImages
+                      .filter((image) => isInGroup(image, group))
+                      .map((image) => (
+                        <div className="image-card" key={image.previewUrl}>
+                          <img src={image.previewUrl} alt={image.file.name} />
+                          <button
+                            type="button"
+                            onClick={() => removeNewImage(image.previewUrl)}
+                            disabled={saving}
+                            aria-label={`Remove ${image.file.name}`}
+                          >
+                            <Trash2 size={16} />
+                          </button>
+                        </div>
+                      ))}
+                    {preparing.includes(group.id) ? (
+                      <div className="image-card is-preparing">
+                        <div
+                          className="spinner"
+                          role="status"
+                          aria-label="Preparing photos"
+                        />
+                      </div>
+                    ) : null}
+                  </div>
+
+                  {isFinalBill ? (
+                    <div className="field photo-note">
+                      <label htmlFor={`note-${group.id}`}>Note</label>
+                      <GujaratiInput
+                        multiline
+                        id={`note-${group.id}`}
+                        value={group.note}
+                        onChange={(note) => updatePhotoNote(group.id, note)}
+                        disabled={saving}
+                        maxLength={1000}
+                        rows={2}
+                        placeholder="Type a note for these photos"
+                      />
+                    </div>
+                  ) : null}
+                </div>
+              ))}
+
+              {isFinalBill ? (
+                <>
                   <button
                     type="button"
-                    className="button secondary"
-                    onClick={openCamera}
+                    className="add-item-button"
+                    onClick={addPhotoGroup}
                     disabled={saving}
                   >
-                    <Camera size={18} />
-                    Take photo
+                    <Plus size={18} />
+                    Add photo group
                   </button>
                   <input
                     ref={cameraInputRef}
@@ -675,64 +1099,17 @@ export default function EstimateForm({
                     capture="environment"
                     aria-label="Take photo"
                     hidden
-                    onChange={handleFiles}
+                    onChange={(event) =>
+                      handleFiles(event, cameraInputGroupRef.current)
+                    }
                   />
-                  <label className="button secondary upload-button">
-                    <UploadCloud size={18} />
-                    Upload images
-                    <input
-                      type="file"
-                      accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp"
-                      multiple
-                      onChange={handleFiles}
-                      disabled={saving}
-                    />
-                  </label>
-                </div>
-              </div>
+                </>
+              ) : null}
 
-              <div className="image-grid">
-                {keptExistingImages.map((image) => (
-                  <div className="image-card" key={image.storagePath}>
-                    <img src={image.imageUrl} alt={image.fileName} />
-                    <button
-                      type="button"
-                      onClick={() => removeExistingImage(image)}
-                      disabled={saving}
-                      aria-label={`Remove ${image.fileName}`}
-                    >
-                      <Trash2 size={16} />
-                    </button>
-                  </div>
-                ))}
-                {newImages.map((image) => (
-                  <div className="image-card" key={image.previewUrl}>
-                    <img src={image.previewUrl} alt={image.file.name} />
-                    <button
-                      type="button"
-                      onClick={() => removeNewImage(image.previewUrl)}
-                      disabled={saving}
-                      aria-label={`Remove ${image.file.name}`}
-                    >
-                      <Trash2 size={16} />
-                    </button>
-                  </div>
-                ))}
-                {preparingCount ? (
-                  <div className="image-card is-preparing">
-                    <div
-                      className="spinner"
-                      role="status"
-                      aria-label="Preparing photos"
-                    />
-                  </div>
-                ) : null}
-              </div>
-
-              {cameraOpen ? (
+              {cameraGroupId ? (
                 <CameraDialog
-                  onCapture={(file) => addPhotos([file])}
-                  onClose={() => setCameraOpen(false)}
+                  onCapture={(file) => addPhotos([file], cameraGroupId)}
+                  onClose={() => setCameraGroupId("")}
                 />
               ) : null}
             </div>
@@ -744,14 +1121,16 @@ export default function EstimateForm({
                 type="button"
                 className="button primary save-button"
                 onClick={handleSave}
-                disabled={saving || preparingCount > 0}
+                disabled={saving || preparing.length > 0}
               >
                 <Save size={18} />
                 {saving
                   ? "Saving..."
-                  : mode === "edit"
-                    ? "Update estimate"
-                    : "Save estimate"}
+                  : isFinalBill
+                    ? "Save final bill"
+                    : mode === "edit"
+                      ? "Update estimate"
+                      : "Save estimate"}
               </button>
             </div>
           ) : null}

@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import EstimateForm from "@/components/EstimateForm";
 import { getEstimate } from "@/lib/firestore";
 
-export default function EstimateRoute({ estimateId, view }) {
+export default function EstimateRoute({ estimateId, view, finalBill }) {
   const [result, setResult] = useState({
     estimateId: estimateId || null,
     estimate: null,
@@ -68,11 +68,21 @@ export default function EstimateRoute({ estimateId, view }) {
     );
   }
 
+  const mode = view ? "view" : estimateId ? "edit" : "create";
+
+  // Next.js keeps the form of a page that was left. The save time in the key
+  // starts it again when the estimate was saved somewhere else since then.
   return (
     <EstimateForm
-      key={estimateId || "new"}
+      key={[
+        estimateId || "new",
+        mode,
+        finalBill,
+        estimate?.updatedAt?.toMillis?.(),
+      ].join("-")}
       initialEstimate={estimate}
-      mode={view ? "view" : estimateId ? "edit" : "create"}
+      mode={mode}
+      finalBill={finalBill}
     />
   );
 }

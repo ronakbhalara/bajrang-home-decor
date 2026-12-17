@@ -525,6 +525,10 @@ textarea:disabled {
   text-align: right;
 }
 
+.items-table td[data-label="Qty / Unit"] input {
+  text-align: right;
+}
+
 .items-table input::-webkit-inner-spin-button {
   appearance: none;
 }
@@ -612,6 +616,43 @@ textarea:disabled {
   background: var(--red-tint);
 }
 
+.items-table .room-row {
+  background: var(--red-tint);
+}
+
+.items-table .room-row input {
+  color: var(--red);
+  font-size: 20px;
+  font-weight: 700;
+}
+
+.items-table .room-total-row td > div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding-right: 12px;
+}
+
+.items-table .room-total-row td > div span {
+  overflow: hidden;
+  min-width: 0;
+  margin-left: auto;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.items-table .room-total-row .add-item-button {
+  flex: 0 0 auto;
+}
+
+.items-table .room-total-row th,
+.items-table .adjustment-row th {
+  background: var(--red-tint);
+  color: var(--navy);
+}
+
 .items-table .grand-total td {
   height: 60px;
   border-top: 1.5px solid var(--navy);
@@ -660,10 +701,29 @@ textarea:disabled {
   font-size: 16px;
 }
 
-.image-actions {
+.photo-group-card {
+  margin-top: 16px;
+  padding: 16px;
+  border: 1px solid var(--rule);
+  border-radius: 6px;
+}
+
+.photo-group-actions {
   display: flex;
-  flex: 0 0 auto;
+  align-items: center;
   gap: 10px;
+}
+
+.photo-group-actions .remove-row {
+  margin-left: auto;
+}
+
+.photo-note {
+  margin-top: 16px;
+}
+
+.image-upload-section > .add-item-button {
+  margin-top: 8px;
 }
 
 .upload-button {
@@ -882,6 +942,17 @@ textarea:disabled {
   color: var(--navy);
 }
 
+.table-actions button.make-final {
+  display: inline-flex;
+  width: auto;
+  align-items: center;
+  gap: 6px;
+  padding: 0 10px;
+  color: var(--red);
+  font-weight: 600;
+  white-space: nowrap;
+}
+
 .table-actions button:hover {
   background: var(--navy);
   color: #fff;
@@ -917,8 +988,8 @@ body > div > img[src^="data:image/gif"] {
   display: inline !important;
 }
 
-/* The printed design is public/bill-background.png (source:
-   scripts/bill-background.html). Positions below match its 794x1123 grid. */
+/* The printed design is public/bill-background.png, and for the final bill
+   public/final-bill-background.png (source: scripts/bill-background.html). Positions below match its 794x1123 grid. */
 .bill-template {
   position: relative;
   overflow: hidden;
@@ -1016,6 +1087,25 @@ body > div > img[src^="data:image/gif"] {
   text-align: center;
 }
 
+.bill-item-row.is-heading,
+.bill-item-row.is-total {
+  font-weight: 700;
+}
+
+.bill-item-row.is-heading span {
+  color: #bf3617;
+  font-size: 15px;
+}
+
+.bill-item-row.is-total span:nth-child(2) {
+  text-align: right;
+}
+
+/* Keeps a quantity with a long unit inside its narrow column. */
+.bill-item-row span.is-long {
+  font-size: 10.5px;
+}
+
 .bill-item-row span:nth-child(4),
 .bill-item-row span:nth-child(5) {
   text-align: right;
@@ -1032,6 +1122,15 @@ body > div > img[src^="data:image/gif"] {
   font-weight: 700;
   line-height: 31px;
   text-align: right;
+}
+
+/* Centred under "For, BAJARANG HOME DECORE". */
+.bill-signature {
+  position: absolute;
+  top: 1051px;
+  left: 611px;
+  width: 106px;
+  height: 59px;
 }
 
 .estimate-image-page {
@@ -1065,6 +1164,40 @@ body > div > img[src^="data:image/gif"] {
   max-width: 100%;
   max-height: 100%;
   object-fit: contain;
+}
+
+/* Three photo groups share a page, so every group has a third of it. */
+.photo-group-page {
+  display: grid;
+  grid-template-rows: repeat(3, minmax(0, 1fr));
+  gap: 24px;
+  padding: 36px 32px;
+}
+
+.photo-group {
+  display: flex;
+  min-height: 0;
+  align-items: center;
+  gap: 28px;
+}
+
+.photo-group-images {
+  display: grid;
+  width: 350px;
+  flex: 0 0 auto;
+  gap: 10px;
+}
+
+.photo-group-note {
+  min-width: 0;
+  flex: 1;
+  color: #000;
+  font-family: Arial, Helvetica, sans-serif;
+  font-weight: 600;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+  text-align: center;
+  white-space: pre-wrap;
 }
 
 .pdf-render-container {
@@ -1136,8 +1269,9 @@ body > div > img[src^="data:image/gif"] {
   }
 
   .table-actions {
+    flex-wrap: wrap;
     justify-content: space-between;
-    max-width: 420px;
+    max-width: 480px;
     margin-left: -12px;
   }
 }
@@ -1249,6 +1383,25 @@ body > div > img[src^="data:image/gif"] {
     border: 0;
   }
 
+  .items-table .room-cell {
+    grid-column: 1 / 5;
+  }
+
+  .items-table tbody .room-total-row {
+    align-items: center;
+    grid-template-columns: minmax(0, 1fr) 76px auto;
+  }
+
+  .items-table .room-total-row th {
+    align-content: center;
+    height: 50px;
+    border: 0;
+  }
+
+  .items-table tbody .room-total-row .action-cell {
+    display: none;
+  }
+
   .items-table .number-cell {
     align-self: center;
   }
@@ -1269,7 +1422,7 @@ body > div > img[src^="data:image/gif"] {
     grid-row: 2;
   }
 
-  .items-table tbody td[data-label="Qty"] {
+  .items-table tbody td[data-label="Qty / Unit"] {
     grid-column: 1 / 3;
   }
 
@@ -1294,7 +1447,7 @@ body > div > img[src^="data:image/gif"] {
     text-align: right;
   }
 
-  .items-table td[data-label="Qty"]::before,
+  .items-table td[data-label="Qty / Unit"]::before,
   .items-table td[data-label="Rate"]::before {
     padding: 0 10px;
   }
@@ -1307,6 +1460,37 @@ body > div > img[src^="data:image/gif"] {
   .items-table .grand-total {
     display: grid;
     grid-template-columns: auto minmax(0, 1fr);
+  }
+
+  .items-table .adjustment-row {
+    display: grid;
+    border-bottom: 1px solid var(--rule);
+    grid-template-columns: 130px minmax(0, 1fr);
+  }
+
+  .items-table .adjustment-row td {
+    height: auto;
+    border: 0;
+  }
+
+  .items-table .adjustment-row th {
+    height: 50px;
+    border: 0;
+    line-height: 40px;
+  }
+
+  .items-table .adjustment-row .amount-cell {
+    align-self: center;
+  }
+
+  .items-table .adjustment-row .add-item-cell {
+    border-bottom: 1.5px solid var(--navy);
+    grid-column: 1 / -1;
+  }
+
+  .items-table .adjustment-row .add-item-cell:empty,
+  .items-table .adjustment-row .action-cell {
+    display: none;
   }
 
   .items-table .grand-total td {
@@ -1337,6 +1521,11 @@ body > div > img[src^="data:image/gif"] {
 }
 
 @media (max-width: 520px) {
+  .menu-band a {
+    padding: 8px 12px 9px;
+    white-space: nowrap;
+  }
+
   .heading-actions {
     display: grid;
     width: 100%;
@@ -1356,15 +1545,25 @@ body > div > img[src^="data:image/gif"] {
     flex-direction: column;
   }
 
-  .image-actions {
-    width: 100%;
+  .photo-group-card {
+    padding: 12px;
   }
 
-  .image-actions .button {
-    flex: 1;
-    padding-right: 8px;
-    padding-left: 8px;
+  .photo-group-actions {
+    gap: 6px;
+  }
+
+  .photo-group-actions .button {
+    flex: 1 1 auto;
+    gap: 5px;
+    padding-right: 4px;
+    padding-left: 4px;
+    font-size: 14px;
     white-space: nowrap;
+  }
+
+  .image-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
   .save-button {
@@ -1449,6 +1648,10 @@ body > div > img[src^="data:image/gif"] {
   .print-only .estimate-image-page {
     width: 210mm !important;
     height: 297mm !important;
+    /* Printers cannot print up to the paper edge, so each page is shrunk to
+       leave a white margin of 7mm at the sides and 10mm above and below.
+       Matches PAGE_SCALE in src/lib/pdf.js. */
+    transform: scale(0.9333);
     page-break-after: always;
     break-after: page;
   }
@@ -1461,10 +1664,6 @@ body > div > img[src^="data:image/gif"] {
 
   .print-only .bill-template {
     overflow: hidden;
-  }
-
-  .print-only .estimate-image-page {
-    padding: 8mm;
   }
 
   .print-only .estimate-image-grid {

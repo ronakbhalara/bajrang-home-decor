@@ -1,39 +1,40 @@
 "use client";
 
 import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
-import { fetchSuggestions, getCachedSuggestions } from "@/lib/transliterate";
+import { fetchSuggestions } from "@/lib/transliterate";
 
 const TYPING_DELAY = 120;
 const MENU_HEIGHT = 250;
 
 const isWordCharacter = (character) => /[A-Za-z0-9]/.test(character || "");
-// Codes such as MDF, PVC or LED stay in English unless a suggestion is chosen.
-const isCode = (word) => word === word.toUpperCase();
 
-const findWord = (text, word) => {
-  let index = text.lastIndexOf(word);
-  while (index !== -1) {
-    if (
-      !isWordCharacter(text[index - 1]) &&
-      !isWordCharacter(text[index + word.length])
-    ) {
-      return index;
-    }
-    index = index > 0 ? text.lastIndexOf(word, index - 1) : -1;
-  }
-  return -1;
+// The English word that ends at the caret, if there is one.
+const getWordAtCaret = (input) => {
+  const caret = input.selectionStart ?? input.value.length;
+  const match = input.value
+    .slice(0, caret)
+    .match(/(?:^|[^A-Za-z0-9])([A-Za-z]{2,40})$/);
+  return match && !isWordCharacter(input.value[caret])
+    ? { word: match[1], start: caret - match[1].length }
+    : null;
 };
 
 /**
- * Text input that turns English-typed words into Gujarati ("sofa" -> "સોફા"),
- * either from the suggestion list or automatically when the word is finished.
+ * Text input (or textarea, with `multiline`) that offers Gujarati for words
+ * typed in English ("sofa" -> "સોફા"). Enter or a click on a suggestion
+ * converts the word; Space, or leaving the field, keeps it in English.
  */
-export default function GujaratiInput({ value, onChange, ...inputProps }) {
+export default function GujaratiInput({
+  value,
+  onChange,
+  multiline = false,
+  ...inputProps
+}) {
+  const Field = multiline ? "textarea" : "input";
   const listId = useId();
   const inputRef = useRef(null);
   const timerRef = useRef(null);
   const typedWordRef = useRef("");
-  const keptWordsRef = useRef(new Set());
   const caretRef = useRef(null);
   const [menu, setMenu] = useState(null);
 
@@ -60,20 +61,20 @@ export default function GujaratiInput({ value, onChange, ...inputProps }) {
     };
   }, [menu]);
 
-  const replaceWord = (word, replacement) => {
+  const replaceWord = ({ word, start }, replacement) => {
     const input = inputRef.current;
     if (!input) return;
     const text = input.value;
-    const index = findWord(text, word);
-    if (index === -1) return;
+    const wordEnd = start + word.length;
+    // The text may have changed while the suggestions were loading.
+    if (text.slice(start, wordEnd) !== word) return;
 
     const caret = input.selectionStart ?? text.length;
-    const wordEnd = index + word.length;
     caretRef.current =
       caret >= wordEnd
         ? caret + replacement.length - word.length
-        : Math.min(caret, index + replacement.length);
-    onChange(text.slice(0, index) + replacement + text.slice(wordEnd));
+        : Math.min(caret, start + replacement.length);
+    onChange(text.slice(0, start) + replacement + text.slice(wordEnd));
   };
 
   const closeMenu = () => {
@@ -82,26 +83,17 @@ export default function GujaratiInput({ value, onChange, ...inputProps }) {
     setMenu(null);
   };
 
-  const convertWord = async (word) => {
-    const isKept = () => keptWordsRef.current.has(word.toLowerCase());
-    if (isCode(word) || isKept()) return;
-    const suggestions =
-      getCachedSuggestions(word) || (await fetchSuggestions(word));
-    if (suggestions[0] && !isKept()) replaceWord(word, suggestions[0]);
+  const convertWord = async (target) => {
+    const suggestions = await fetchSuggestions(target.word);
+    if (suggestions[0]) replaceWord(target, suggestions[0]);
   };
 
   const selectOption = (option) => {
-    const { word } = menu;
-    if (option === word) {
-      keptWordsRef.current.add(word.toLowerCase());
-    } else {
-      keptWordsRef.current.delete(word.toLowerCase());
-      replaceWord(word, option);
-    }
+    replaceWord(menu, option);
     closeMenu();
   };
 
-  const showSuggestions = async (word) => {
+  const showSuggestions = async ({ word, start }) => {
     const suggestions = await fetchSuggestions(word);
     const input = inputRef.current;
     if (
@@ -119,12 +111,11 @@ export default function GujaratiInput({ value, onChange, ...inputProps }) {
     const rect = input.getBoundingClientRect();
     const openUp =
       rect.bottom + MENU_HEIGHT > window.innerHeight && rect.top > MENU_HEIGHT;
-    const keepEnglish =
-      isCode(word) || keptWordsRef.current.has(word.toLowerCase());
     setMenu({
       word,
-      options: [...suggestions, word],
-      active: keepEnglish ? suggestions.length : 0,
+      start,
+      options: suggestions,
+      active: 0,
       style: {
         left: rect.left,
         width: rect.width,
@@ -136,70 +127,54 @@ export default function GujaratiInput({ value, onChange, ...inputProps }) {
   };
 
   const handleChange = (event) => {
-    const text = event.target.value;
-    const caret = event.target.selectionStart ?? text.length;
-    const beforeCaret = text.slice(0, caret);
-    const isDeleting = event.nativeEvent.inputType?.startsWith("delete");
-    onChange(text);
+    onChange(event.target.value);
     closeMenu();
 
-    const typing = beforeCaret.match(/(?:^|[^A-Za-z0-9])([A-Za-z]{2,40})$/);
-    if (typing && !isWordCharacter(text[caret])) {
-      const word = typing[1];
-      typedWordRef.current = word;
-      timerRef.current = window.setTimeout(
-        () => showSuggestions(word),
-        TYPING_DELAY,
-      );
-      return;
-    }
-
-    const finished = beforeCaret.match(
-      /(?:^|[^A-Za-z0-9])([A-Za-z]{2,40})[^A-Za-z0-9]$/,
+    const target = getWordAtCaret(event.target);
+    if (!target) return;
+    typedWordRef.current = target.word;
+    timerRef.current = window.setTimeout(
+      () => showSuggestions(target),
+      TYPING_DELAY,
     );
-    if (finished && !isDeleting) convertWord(finished[1]);
-  };
-
-  const handleBlur = () => {
-    const word = typedWordRef.current;
-    if (menu) {
-      selectOption(menu.options[menu.active]);
-    } else if (word) {
-      closeMenu();
-      convertWord(word);
-    }
   };
 
   const handleKeyDown = (event) => {
-    if (!menu || event.nativeEvent.isComposing) return;
+    if (event.nativeEvent.isComposing) return;
 
-    if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+    if (event.key === "Enter") {
+      // Enter can come before the suggestions have loaded.
+      const target = menu ? null : getWordAtCaret(event.target);
+      if (!menu && !target) return;
+      event.preventDefault();
+      if (menu) {
+        selectOption(menu.options[menu.active]);
+      } else {
+        closeMenu();
+        convertWord(target);
+      }
+    } else if (menu && (event.key === "ArrowDown" || event.key === "ArrowUp")) {
       event.preventDefault();
       const step = event.key === "ArrowDown" ? 1 : -1;
       const count = menu.options.length;
       setMenu({ ...menu, active: (menu.active + step + count) % count });
-    } else if (event.key === "Enter") {
+    } else if (menu && event.key === "Escape") {
       event.preventDefault();
-      selectOption(menu.options[menu.active]);
-    } else if (event.key === " " && menu.active !== 0) {
-      // Space finishes the word with the highlighted option.
-      selectOption(menu.options[menu.active]);
-    } else if (event.key === "Escape") {
-      event.preventDefault();
-      selectOption(menu.word);
+      closeMenu();
     }
   };
 
   return (
     <>
-      <input
+      <Field
         {...inputProps}
         ref={inputRef}
         value={value}
         onChange={handleChange}
-        onBlur={handleBlur}
+        onBlur={closeMenu}
         onKeyDown={handleKeyDown}
         autoComplete="off"
+        enterKeyHint="enter"
         role="combobox"
         aria-autocomplete="list"
         aria-expanded={Boolean(menu)}

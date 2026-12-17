@@ -5,6 +5,12 @@ import { createRoot } from "react-dom/client";
 import EstimateDocument from "@/components/EstimateDocument";
 import { toWhatsAppNumber } from "@/lib/phone";
 
+// Printers cannot print up to the paper edge, so each page is shrunk to leave a
+// white margin. Matches the print styles in globals.css.
+const PAGE_WIDTH = 210;
+const PAGE_HEIGHT = 297;
+const PAGE_SCALE = 0.9333;
+
 // Large libraries, loaded separately so they do not slow down the pages.
 export const loadPdfTools = async () => {
   const [{ default: html2canvas }, { jsPDF }] = await Promise.all([
@@ -46,7 +52,7 @@ const loadImageDataUrl = async (url) => {
 };
 
 const getPdfFileName = (estimate) =>
-  `Estimate-${estimate.estimateNumber || estimate.id || "Bill"}.pdf`.replace(
+  `${estimate.isFinalBill ? "Final-Bill" : "Estimate"}-${estimate.estimateNumber || estimate.id || "Bill"}.pdf`.replace(
     /[^a-zA-Z0-9_.-]/g,
     "-",
   );
@@ -109,10 +115,10 @@ export async function generateEstimatePdfBlob(estimate) {
       pdf.addImage(
         canvas.toDataURL("image/jpeg", 0.94),
         "JPEG",
-        0,
-        0,
-        210,
-        297,
+        (PAGE_WIDTH * (1 - PAGE_SCALE)) / 2,
+        (PAGE_HEIGHT * (1 - PAGE_SCALE)) / 2,
+        PAGE_WIDTH * PAGE_SCALE,
+        PAGE_HEIGHT * PAGE_SCALE,
         undefined,
         "FAST",
       );

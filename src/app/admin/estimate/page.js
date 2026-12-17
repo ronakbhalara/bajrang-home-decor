@@ -9,6 +9,7 @@ export default async function EstimatePage({ searchParams }) {
       key={params?.id || "new"}
       estimateId={params?.id || ""}
       view={params?.view === "1"}
+      finalBill={params?.final === "1"}
     />
   );
 }

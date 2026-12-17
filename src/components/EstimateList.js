@@ -6,6 +6,7 @@ import {
   Download,
   Edit3,
   Eye,
+  FileCheck,
   Printer,
   Search,
   Share2,
@@ -18,7 +19,7 @@ import {
   getCachedEstimates,
   listEstimates,
 } from "@/lib/firestore";
-import { formatCurrency } from "@/lib/format";
+import { calculatePayable, formatCurrency, isHeading } from "@/lib/format";
 import {
   downloadEstimatePdf,
   waitForImages,
@@ -43,10 +44,19 @@ const matchesPhone = (phone, query) => {
   return (toWhatsAppNumber(phone) || phone.replace(/\D/g, "")).includes(digits);
 };
 
-export default function EstimateList() {
+// Lists the estimates, or with `finalBills` the ones made into a final bill.
+export default function EstimateList({ finalBills = false }) {
+  const noun = finalBills ? "final bill" : "estimate";
   const router = useRouter();
-  const [estimates, setEstimates] = useState(
+  const [allEstimates, setAllEstimates] = useState(
     () => getCachedEstimates() || [],
+  );
+  const estimates = useMemo(
+    () =>
+      allEstimates.filter(
+        (estimate) => Boolean(estimate.isFinalBill) === finalBills,
+      ),
+    [allEstimates, finalBills],
   );
   const [loading, setLoading] = useState(() => !getCachedEstimates());
   const [search, setSearch] = useState("");
@@ -59,7 +69,7 @@ export default function EstimateList() {
     let active = true;
     listEstimates()
       .then((data) => {
-        if (active) setEstimates(data);
+        if (active) setAllEstimates(data);
       })
       .catch((error) => {
         if (active) {
@@ -107,7 +117,7 @@ export default function EstimateList() {
   const handleDelete = async (estimate) => {
     if (
       !window.confirm(
-        `Delete estimate ${estimate.estimateNumber || ""}? This cannot be undone.`,
+        `Delete ${noun} ${estimate.estimateNumber || ""}? This cannot be undone.`,
       )
     ) {
       return;
@@ -116,7 +126,7 @@ export default function EstimateList() {
     setDeletingId(estimate.id);
     try {
       await deleteEstimate(estimate.id);
-      setEstimates((current) =>
+      setAllEstimates((current) =>
         current.filter((item) => item.id !== estimate.id),
       );
       const results = await Promise.allSettled(
@@ -156,15 +166,17 @@ export default function EstimateList() {
     <div className="estimate-page">
       <div className="page-heading">
         <div>
-          <h1>Estimate list</h1>
+          <h1>{finalBills ? "Final bills" : "Estimate list"}</h1>
         </div>
-        <button
-          type="button"
-          className="button primary"
-          onClick={() => router.push("/admin/estimate")}
-        >
-          New estimate
-        </button>
+        {!finalBills ? (
+          <button
+            type="button"
+            className="button primary"
+            onClick={() => router.push("/admin/estimate")}
+          >
+            New estimate
+          </button>
+        ) : null}
       </div>
 
       <section className="list-sheet">
@@ -222,12 +234,28 @@ export default function EstimateList() {
                       <span>{estimate.address}</span>
                     </td>
                     <td className="list-date">{getDateLabel(estimate)}</td>
-                    <td className="list-items">{estimate.items?.length || 0}</td>
+                    <td className="list-items">
+                      {(estimate.items || []).filter((item) => !isHeading(item)).length}
+                    </td>
                     <td className="list-total">
-                      {formatCurrency(estimate.grandTotal)}
+                      {formatCurrency(calculatePayable(estimate))}
                     </td>
                     <td className="list-actions">
                       <div className="table-actions">
+                        {!finalBills ? (
+                          <button
+                            type="button"
+                            className="make-final"
+                            onClick={() =>
+                              router.push(
+                                `/admin/estimate?id=${estimate.id}&final=1`,
+                              )
+                            }
+                          >
+                            <FileCheck size={17} />
+                            Final bill
+                          </button>
+                        ) : null}
                         <button
                           type="button"
                           onClick={() =>
@@ -235,8 +263,8 @@ export default function EstimateList() {
                               `/admin/estimate?id=${estimate.id}&view=1`,
                             )
                           }
-                          aria-label="View estimate"
-                          title="View estimate"
+                          aria-label={`View ${noun}`}
+                          title={`View ${noun}`}
                         >
                           <Eye size={17} />
                         </button>
@@ -245,8 +273,8 @@ export default function EstimateList() {
                           onClick={() =>
                             router.push(`/admin/estimate?id=${estimate.id}`)
                           }
-                          aria-label="Edit estimate"
-                          title="Edit estimate"
+                          aria-label={`Edit ${noun}`}
+                          title={`Edit ${noun}`}
                         >
                           <Edit3 size={17} />
                         </button>
@@ -261,8 +289,8 @@ export default function EstimateList() {
                         <button
                           type="button"
                           onClick={() => handlePrint(estimate)}
-                          aria-label="Print estimate"
-                          title="Print estimate"
+                          aria-label={`Print ${noun}`}
+                          title={`Print ${noun}`}
                         >
                           <Printer size={17} />
                         </button>
@@ -279,8 +307,8 @@ export default function EstimateList() {
                           className="danger"
                           onClick={() => handleDelete(estimate)}
                           disabled={deletingId === estimate.id}
-                          aria-label="Delete estimate"
-                          title="Delete estimate"
+                          aria-label={`Delete ${noun}`}
+                          title={`Delete ${noun}`}
                         >
                           <Trash2 size={17} />
                         </button>
@@ -293,11 +321,13 @@ export default function EstimateList() {
           </div>
         ) : (
           <div className="empty-state">
-            <h2>{estimates.length ? "No matching estimates" : "No estimates yet"}</h2>
+            <h2>{estimates.length ? `No matching ${noun}s` : `No ${noun}s yet`}</h2>
             <p>
               {estimates.length
                 ? "Change the search or clear the bill date."
-                : "Save a new estimate and it will show up here."}
+                : finalBills
+                  ? "Press Final bill on an estimate and save it. It will show up here."
+                  : "Save a new estimate and it will show up here."}
             </p>
           </div>
         )}

@@ -15,6 +15,7 @@ import { loadPdfTools } from "@/lib/pdf";
 const menu = [
   { label: "Estimate", href: "/admin/estimate" },
   { label: "Estimate list", href: "/admin/list" },
+  { label: "Final bill", href: "/admin/final-bills" },
 ];
 
 function AdminShell({ children }) {

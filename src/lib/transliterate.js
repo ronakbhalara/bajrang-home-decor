@@ -1,8 +1,6 @@
 const cache = new Map();
 const pending = new Map();
 
-export const getCachedSuggestions = (word) => cache.get(word.toLowerCase());
-
 // Resolves to an empty list on failure so typing is never interrupted.
 export function fetchSuggestions(word) {
   const key = word.toLowerCase();

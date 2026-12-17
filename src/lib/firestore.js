@@ -4,11 +4,14 @@ import {
   doc,
   getDoc,
   getDocs,
+  getDocsFromServer,
+  limit,
   orderBy,
   query,
   serverTimestamp,
   setDoc,
   updateDoc,
+  where,
 } from "firebase/firestore";
 import { db } from "@/lib/firebase";
 
@@ -58,17 +61,52 @@ const reloadEstimates = () => {
   preloadEstimates();
 };
 
+const FIRST_BILL_NUMBER = 1501;
+
+// Bills in the series carry a numeric seriesNumber. Older bills have random
+// numbers, so they do not move the series; a number they already use is skipped.
+export async function getNextBillNumber() {
+  const latest = await getDocsFromServer(
+    query(estimatesCollection, orderBy("seriesNumber", "desc"), limit(1)),
+  );
+  let number = latest.empty
+    ? FIRST_BILL_NUMBER
+    : latest.docs[0].data().seriesNumber + 1;
+
+  const isUsed = async () =>
+    !(
+      await getDocsFromServer(
+        query(
+          estimatesCollection,
+          where("estimateNumber", "==", String(number)),
+          limit(1),
+        ),
+      )
+    ).empty;
+  while (await isUsed()) number += 1;
+
+  return number;
+}
+
+// Without an estimateNumber the bill gets the next number of the series.
+// Returns the number it was saved with.
 export async function createEstimate(estimate, estimateId) {
   const documentReference = doc(db, "estimates", estimateId);
+  const numbering = {};
+  if (!estimate.estimateNumber) {
+    numbering.seriesNumber = await getNextBillNumber();
+    numbering.estimateNumber = String(numbering.seriesNumber);
+  }
   await setDoc(documentReference, {
     ...estimate,
+    ...numbering,
     estimateId,
     createdAt: serverTimestamp(),
     updatedAt: serverTimestamp(),
   });
   reloadEstimates();
 
-  return estimateId;
+  return numbering.estimateNumber || estimate.estimateNumber;
 }
 
 export async function updateEstimate(estimateId, estimate) {

@@ -1,16 +1,32 @@
 "use client";
 
 /* eslint-disable @next/next/no-img-element */
-import BillTemplate from "@/components/BillTemplate";
+import BillTemplate, { ROW_COUNT } from "@/components/BillTemplate";
+import PhotoGroupPages from "@/components/PhotoGroupPages";
+import {
+  calculatePayable,
+  getBillRows,
+  getBillSummary,
+  getVisibleItems,
+} from "@/lib/format";
+import { getPhotoGroups, groupPhotos } from "@/lib/photo-groups";
 
-export const ITEMS_PER_PAGE = 23;
-
-export function paginateEstimateItems(items) {
-  const pages = [];
-  for (let index = 0; index < items.length; index += ITEMS_PER_PAGE) {
-    pages.push(items.slice(index, index + ITEMS_PER_PAGE));
-  }
-  return pages.length ? pages : [[]];
+// The last page also needs room for the summary lines.
+function paginateRows(rows, summaryLength) {
+  const pages = [[]];
+  rows.forEach((row) => {
+    let page = pages.at(-1);
+    // A room name never stands alone at the bottom of a page.
+    const isFull =
+      page.length >= (row.type === "heading" ? ROW_COUNT - 1 : ROW_COUNT);
+    if (isFull) {
+      page = [];
+      pages.push(page);
+    }
+    page.push(row);
+  });
+  if (pages.at(-1).length + summaryLength > ROW_COUNT) pages.push([]);
+  return pages;
 }
 
 const getImageGridLayout = (count) => {
@@ -43,27 +59,39 @@ export default function EstimateDocument({
   preparedImages = null,
   isPdf = false,
 }) {
-  const itemPages = paginateEstimateItems(estimate.items || []);
-  const images = preparedImages || estimate.images || [];
+  const summary = getBillSummary(estimate);
+  const items = getVisibleItems(estimate.items || [], estimate.isFinalBill);
+  const pages = paginateRows(getBillRows(items), summary.length);
+  const images = (estimate.images || []).map((image, index) =>
+    preparedImages ? { ...image, imageUrl: preparedImages[index] } : image,
+  );
   const imageLayout = getImageGridLayout(images.length);
+  const photoGroups = groupPhotos(getPhotoGroups(estimate), images);
+  // Photos of a single group without a note fill the whole page.
+  const hasPhotoGroups =
+    estimate.isFinalBill &&
+    (photoGroups.length > 1 || Boolean(photoGroups[0]?.note.trim()));
 
   return (
     <div className={isPdf ? "pdf-document" : "print-document"}>
-      {itemPages.map((items, pageIndex) => (
+      {pages.map((rows, pageIndex) => (
         <BillTemplate
           key={`bill-${pageIndex}`}
           customerName={estimate.customerName}
           address={estimate.address}
           estimateNumber={estimate.estimateNumber}
           date={estimate.date}
-          items={items}
-          startIndex={pageIndex * ITEMS_PER_PAGE}
-          grandTotal={estimate.grandTotal}
+          rows={rows}
+          summary={pageIndex === pages.length - 1 ? summary : []}
+          total={calculatePayable(estimate)}
+          isFinalBill={estimate.isFinalBill}
           data-pdf-page={isPdf ? "bill" : undefined}
         />
       ))}
 
-      {images.length ? (
+      {hasPhotoGroups ? <PhotoGroupPages groups={photoGroups} /> : null}
+
+      {images.length && !hasPhotoGroups ? (
         <section
           className="estimate-image-page"
           data-pdf-page={isPdf ? "image" : undefined}
@@ -80,14 +108,10 @@ export default function EstimateDocument({
                 className={`estimate-image-cell ${
                   index === imageLayout.wideIndex ? "is-wide" : ""
                 }`}
-                key={
-                  preparedImages
-                    ? `prepared-${index}`
-                    : image.storagePath || image.imageUrl || `image-${index}`
-                }
+                key={image.storagePath || `image-${index}`}
               >
                 <img
-                  src={preparedImages ? image : image.imageUrl}
+                  src={image.imageUrl}
                   alt={`Estimate attachment ${index + 1}`}
                 />
               </div>

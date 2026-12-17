@@ -2,9 +2,9 @@
 
 /* eslint-disable @next/next/no-img-element */
 import { forwardRef } from "react";
-import { formatAmount } from "@/lib/format";
+import { formatAmount, formatQuantity } from "@/lib/format";
 
-const ROW_COUNT = 23;
+export const ROW_COUNT = 23;
 
 const formatBillDate = (date) => {
   if (!date) return "";
@@ -18,17 +18,30 @@ const BillTemplate = forwardRef(function BillTemplate(
     address = "",
     estimateNumber = "",
     date = "",
-    items = [],
-    grandTotal = 0,
-    startIndex = 0,
+    rows = [],
+    total = 0,
+    summary = [],
+    isFinalBill = false,
   },
   ref,
 ) {
-  const rows = Array.from({ length: ROW_COUNT }, (_, index) => items[index]);
+  // The summary takes the last rows, right above the total.
+  const lines = Array.from(
+    { length: ROW_COUNT - summary.length },
+    (_, index) => rows[index],
+  );
 
   return (
     <section ref={ref} className="bill-template" aria-label="Estimate bill">
-      <img className="bill-background" src="/bill-background.png" alt="" />
+      <img
+        className="bill-background"
+        src={isFinalBill ? "/final-bill-background.png" : "/bill-background.png"}
+        alt=""
+      />
+      {/* The logo watermark and grey texture of the final bill. */}
+      {isFinalBill ? (
+        <img className="bill-background" src="/final-bill-overlay.png" alt="" />
+      ) : null}
 
       <div className="bill-field bill-customer-name">{customerName}</div>
       <div className="bill-field bill-number">{estimateNumber}</div>
@@ -39,18 +52,49 @@ const BillTemplate = forwardRef(function BillTemplate(
       <div className="bill-field bill-date">{formatBillDate(date)}</div>
 
       <div className="bill-items">
-        {rows.map((item, index) => (
-          <div className="bill-item-row" key={item?.id || `empty-${index}`}>
-            <span>{item ? startIndex + index + 1 : ""}</span>
-            <span>{item?.description || ""}</span>
-            <span>{item ? formatAmount(item.quantity) : ""}</span>
-            <span>{item ? formatAmount(item.rate) : ""}</span>
-            <span>{item ? formatAmount(item.amount) : ""}</span>
+        {lines.map((row, index) => {
+          if (row?.type === "heading" || row?.type === "total") {
+            const isTotal = row.type === "total";
+            return (
+              <div className={`bill-item-row is-${row.type}`} key={index}>
+                <span />
+                <span>{row.name}</span>
+                <span />
+                <span>{isTotal ? "Total" : ""}</span>
+                <span>{isTotal ? formatAmount(row.amount) : ""}</span>
+              </div>
+            );
+          }
+
+          const item = row?.item;
+          const quantity = item ? formatQuantity(item.quantity) : "";
+          return (
+            <div className="bill-item-row" key={index}>
+              <span>{row?.number}</span>
+              <span>{item?.description}</span>
+              <span className={quantity.length > 8 ? "is-long" : undefined}>
+                {quantity}
+              </span>
+              <span>{item ? formatAmount(item.rate) : ""}</span>
+              <span>{item ? formatAmount(item.amount) : ""}</span>
+            </div>
+          );
+        })}
+        {summary.map(({ label, amount }) => (
+          <div className="bill-item-row" key={label}>
+            <span />
+            <span />
+            <span />
+            <span>{label}</span>
+            <span>{formatAmount(amount)}</span>
           </div>
         ))}
       </div>
 
-      <div className="bill-total">{formatAmount(grandTotal)}</div>
+      <div className="bill-total">{formatAmount(total)}/-</div>
+      {isFinalBill ? (
+        <img className="bill-signature" src="/api/signature" alt="" />
+      ) : null}
     </section>
   );
 });
