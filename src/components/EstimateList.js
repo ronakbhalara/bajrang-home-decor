@@ -31,9 +31,8 @@ import { deleteEstimateImage } from "@/lib/storage";
 const getDateLabel = (estimate) => {
   // Same day-month-year order as the printed bill.
   if (estimate.date) return estimate.date.split("-").reverse().join("-");
-  const date = estimate.createdAt?.toDate?.();
-  return date
-    ? date.toISOString().slice(0, 10).split("-").reverse().join("-")
+  return estimate.createdAt
+    ? new Date(estimate.createdAt).toISOString().slice(0, 10).split("-").reverse().join("-")
     : "—";
 };
 

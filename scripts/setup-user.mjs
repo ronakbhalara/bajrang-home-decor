@@ -1,36 +1,55 @@
+// Creates the admin or changes the password, which ends all sessions:
+//   npm run setup-user -- admin@example.com
+// The password is asked for, so it does not stay in the terminal's history.
+import { createInterface } from "readline";
+import { Writable } from "stream";
+import { cert, initializeApp } from "firebase-admin/app";
+import { getFirestore } from "firebase-admin/firestore";
 import { hashPassword } from "../src/lib/password.mjs";
+import { readServiceAccount } from "../src/lib/service-account.mjs";
 
-const apiKey = process.env.NEXT_PUBLIC_FIREBASE_API_KEY;
-const projectId = process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID;
-const [email, password] = process.argv.slice(2);
+const MIN_LENGTH = 12;
+const stop = (message) => {
+  console.error(message);
+  process.exit(1);
+};
 
-if (!apiKey || !projectId || !email || !password) {
-  throw new Error(
-    "Usage: npm run setup-user -- <email> <password>. Firebase configuration must be present in .env.local.",
-  );
+const email = process.argv[2]?.trim().toLowerCase();
+if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email || "")) {
+  stop("Usage: npm run setup-user -- <email>");
+}
+if (process.argv[3]) {
+  stop("Leave out the password; it is asked for in the next step.");
 }
 
-const { passwordHash, passwordSalt } = hashPassword(password);
-const url =
-  `https://firestore.googleapis.com/v1/projects/${projectId}` +
-  `/databases/(default)/documents/users/admin?key=${apiKey}`;
-
-const response = await fetch(url, {
-  method: "PATCH",
-  headers: { "Content-Type": "application/json" },
-  body: JSON.stringify({
-    fields: {
-      email: { stringValue: email.trim().toLowerCase() },
-      passwordHash: { stringValue: passwordHash },
-      passwordSalt: { stringValue: passwordSalt },
-      role: { stringValue: "admin" },
-    },
-  }),
+// Typed characters are not shown.
+const hidden = new Writable({ write: (_chunk, _encoding, done) => done() });
+const input = createInterface({
+  input: process.stdin,
+  output: hidden,
+  terminal: process.stdin.isTTY,
 });
+const lines = input[Symbol.asyncIterator]();
+const ask = async (question) => {
+  process.stdout.write(question);
+  const { value } = await lines.next();
+  process.stdout.write("\n");
+  return value || "";
+};
 
-if (!response.ok) {
-  const error = await response.text();
-  throw new Error(`Firestore user setup failed (${response.status}): ${error}`);
+const password = await ask(`New password, at least ${MIN_LENGTH} characters: `);
+if (password.length < MIN_LENGTH) stop("The password is too short.");
+if ((await ask("The same password again: ")) !== password) {
+  stop("The two passwords are different.");
 }
+input.close();
 
-console.log("Firestore users/admin document created or updated.");
+const app = process.env.FIRESTORE_EMULATOR_HOST
+  ? initializeApp({ projectId: "demo-test" })
+  : initializeApp({ credential: cert(readServiceAccount()) });
+await getFirestore(app)
+  .doc("users/admin")
+  .set({ email, role: "admin", ...hashPassword(password) });
+
+console.log("The admin was saved. Everyone has to log in again.");
+process.exit(0);

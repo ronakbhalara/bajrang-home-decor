@@ -2,10 +2,20 @@
 
 const GROUPS_PER_PAGE = 3;
 
-// The space for a note on the 794px wide page, see .photo-group in globals.css.
-const NOTE_HEIGHT = 325;
-const NOTE_WIDTH = 350;
-const LINE_HEIGHT = 1.4;
+// The space for text in a note box on the 794px wide page, without its border,
+// padding and bullets. See .photo-group in globals.css.
+const NOTE_HEIGHT = 280;
+const NOTE_WIDTH = 295;
+const WIDE_NOTE_WIDTH = 670;
+const LINE_HEIGHT = 1.5;
+
+// Every line of a note is a bullet point. Bullets typed by hand are dropped, so
+// they are not printed twice.
+const getNoteLines = (note) =>
+  note
+    .split("\n")
+    .map((line) => line.replace(/^\s*(?:[•●▪*]|[-–]\s)\s*/, "").trim())
+    .filter(Boolean);
 
 const getColumnCount = (imageCount) => {
   if (imageCount <= 1) return 1;
@@ -14,16 +24,20 @@ const getColumnCount = (imageCount) => {
 };
 
 // The largest size at which the whole note fits beside its photos.
-const getNoteFontSize = (note, width) =>
-  [18, 16, 14, 12, 10].find((size) => {
+const getNoteFontSize = (lines, width) =>
+  [18, 16, 14, 12, 10, 9, 8].find((size) => {
     const lineLength = Math.floor(width / (size * 0.62));
-    const lineCount = note
-      .split("\n")
-      .reduce((sum, line) => sum + Math.max(1, Math.ceil(line.length / lineLength)), 0);
+    const lineCount = lines.reduce(
+      (sum, line) => sum + Math.ceil(line.length / lineLength),
+      0,
+    );
     return lineCount * size * LINE_HEIGHT <= NOTE_HEIGHT;
-  }) || 9;
+  }) || 7;
 
-/** Photo pages of a final bill: each group has its photos left, its note right. */
+/**
+ * Photo pages of a final bill: each group has its photos on the left, its note
+ * in a box on the right and a line below.
+ */
 export default function PhotoGroupPages({ groups }) {
   const pages = [];
   for (let index = 0; index < groups.length; index += GROUPS_PER_PAGE) {
@@ -38,6 +52,7 @@ export default function PhotoGroupPages({ groups }) {
       {pageGroups.map(({ id, images, note }) => {
         const columns = getColumnCount(images.length);
         const rows = Math.ceil(images.length / columns);
+        const noteLines = getNoteLines(note);
         return (
           <div className="photo-group" key={id}>
             {images.length ? (
@@ -57,17 +72,24 @@ export default function PhotoGroupPages({ groups }) {
                 ))}
               </div>
             ) : null}
-            <div
-              className="photo-group-note"
-              style={{
-                fontSize: getNoteFontSize(
-                  note,
-                  images.length ? NOTE_WIDTH : NOTE_WIDTH * 2,
-                ),
-              }}
-            >
-              {note.trim()}
-            </div>
+            {noteLines.length ? (
+              <ul
+                className="photo-group-note"
+                style={{
+                  fontSize: getNoteFontSize(
+                    noteLines,
+                    images.length ? NOTE_WIDTH : WIDE_NOTE_WIDTH,
+                  ),
+                }}
+              >
+                {noteLines.map((line, index) => (
+                  <li key={index}>
+                    <span>•</span>
+                    <span>{line}</span>
+                  </li>
+                ))}
+              </ul>
+            ) : null}
           </div>
         );
       })}

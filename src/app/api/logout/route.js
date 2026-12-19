@@ -1,11 +1,11 @@
-export async function POST() {
-  return Response.json(
-    { success: true },
-    {
-      headers: {
-        "Set-Cookie":
-          "admin_session=; HttpOnly; SameSite=Lax; Path=/; Max-Age=0",
-      },
-    },
+import { jsonResponse, refuseOtherOrigins } from "@/lib/server/auth";
+import { EXPIRED_SESSION_COOKIE } from "@/lib/session.mjs";
+
+export async function POST(request) {
+  return (
+    refuseOtherOrigins(request) ||
+    jsonResponse({ success: true }, 200, {
+      "Set-Cookie": EXPIRED_SESSION_COOKIE,
+    })
   );
 }

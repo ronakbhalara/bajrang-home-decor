@@ -1,7 +1,7 @@
 "use client";
 
 import toast from "react-hot-toast";
-import { shareEstimatePdf } from "@/lib/pdf";
+import { shareAccountPdf, shareEstimatePdf } from "@/lib/pdf";
 import { toWhatsAppNumber } from "@/lib/phone";
 
 // Contacts are easiest to find by the plain 10-digit number in India.
@@ -14,10 +14,16 @@ const copyNumber = async (phone) => {
   }
 };
 
-export async function shareOnWhatsApp(estimate) {
-  const phone = toWhatsAppNumber(estimate.customerPhone);
-  if (estimate.customerPhone && !phone) {
-    toast.error("Check the customer's mobile number.");
+export const shareOnWhatsApp = (estimate) =>
+  share(estimate.customerPhone, () => shareEstimatePdf(estimate));
+
+export const shareAccountOnWhatsApp = (content) =>
+  share(content.party.phone, () => shareAccountPdf(content));
+
+async function share(phoneNumber, sharePdf) {
+  const phone = toWhatsAppNumber(phoneNumber);
+  if (phoneNumber && !phone) {
+    toast.error("Check the mobile number.");
     return;
   }
 
@@ -46,14 +52,14 @@ export async function shareOnWhatsApp(estimate) {
         id: toastId,
       });
     }
-    const { status, openChat } = await shareEstimatePdf(estimate);
+    const { status, openChat } = await sharePdf();
 
     if (status === "shared") {
       toast.success("PDF shared.", { id: toastId });
     } else if (status === "unavailable") {
       offerChat("This browser cannot share files.", openChat);
     } else if (status === "cancelled" && openChat) {
-      offerChat("Customer not in the WhatsApp list?", openChat);
+      offerChat("Contact not in the WhatsApp list?", openChat);
     } else if (status === "downloaded") {
       toast.success("PDF downloaded. Attach it in WhatsApp.", { id: toastId });
     } else {

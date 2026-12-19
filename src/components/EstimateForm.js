@@ -16,9 +16,14 @@ import {
 } from "lucide-react";
 import toast from "react-hot-toast";
 import CameraDialog from "@/components/CameraDialog";
+import CropDialog from "@/components/CropDialog";
 import EstimateDocument from "@/components/EstimateDocument";
 import GujaratiInput from "@/components/GujaratiInput";
+import PaymentModeField from "@/components/PaymentModeField";
+import PhoneInput from "@/components/PhoneInput";
 import { useAuth } from "@/context/AuthContext";
+import { movePayments } from "@/lib/account-store";
+import { getCustomerOptions } from "@/lib/accounts";
 import {
   calculateGrandTotal,
   calculateItemAmount,
@@ -27,6 +32,7 @@ import {
   createHeading,
   formatCurrency,
   getQuantityNumber,
+  getToday,
   getVisibleItems,
   groupItems,
   isHeading,
@@ -34,7 +40,9 @@ import {
 } from "@/lib/format";
 import {
   createEstimate,
+  getCachedEstimates,
   getNextBillNumber,
+  listEstimates,
   updateEstimate,
 } from "@/lib/firestore";
 import { compressImage } from "@/lib/image";
@@ -64,11 +72,6 @@ const formatFileSize = (bytes) =>
   bytes >= 1024 * 1024
     ? `${(bytes / 1024 / 1024).toFixed(1)} MB`
     : `${Math.max(1, Math.round(bytes / 1024))} KB`;
-
-const getToday = () =>
-  new Date(Date.now() - new Date().getTimezoneOffset() * 60000)
-    .toISOString()
-    .slice(0, 10);
 
 const normalizeItems = (items) =>
   (items?.length ? items : [createEmptyItem()]).map((item) => {
@@ -134,6 +137,14 @@ export default function EstimateForm({
     initialEstimate?.customerPhone || "",
   );
   const [address, setAddress] = useState(initialEstimate?.address || "");
+  // Earlier customers, offered while the mobile number is typed.
+  const [knownEstimates, setKnownEstimates] = useState(
+    () => getCachedEstimates() || [],
+  );
+  const customerOptions = useMemo(
+    () => getCustomerOptions(knownEstimates),
+    [knownEstimates],
+  );
   // The next number of the series, used until another one is typed.
   const [nextNumber, setNextNumber] = useState("");
   const [typedNumber, setTypedNumber] = useState(
@@ -153,6 +164,9 @@ export default function EstimateForm({
   const [advanceAmount, setAdvanceAmount] = useState(
     initialEstimate?.advanceAmount || "",
   );
+  const [advanceMode, setAdvanceMode] = useState(
+    initialEstimate?.advanceMode || "",
+  );
   const [existingImages, setExistingImages] = useState(
     initialEstimate?.images || [],
   );
@@ -165,6 +179,8 @@ export default function EstimateForm({
   // The group of every photo that is still being made smaller.
   const [preparing, setPreparing] = useState([]);
   const [cameraGroupId, setCameraGroupId] = useState("");
+  // The photo in the crop dialog, with the callbacks that close it.
+  const [cropping, setCropping] = useState(null);
   const cameraInputRef = useRef(null);
   const cameraInputGroupRef = useRef("");
   // Uploads of unsaved photos, by preview URL. They start as soon as a photo
@@ -189,6 +205,20 @@ export default function EstimateForm({
     setNewImages([]);
     setPhotoGroups(getPhotoGroups(null));
   };
+
+  useEffect(() => {
+    if (readOnly) return;
+    let active = true;
+    listEstimates()
+      .then((estimates) => {
+        if (active) setKnownEstimates(estimates);
+      })
+      // Without the list the form works as usual, only without suggestions.
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, [readOnly, estimateId]);
 
   useEffect(() => {
     if (mode !== "create") return;
@@ -264,13 +294,13 @@ export default function EstimateForm({
       isFinalBill,
       discount: Number(discount),
       advanceAmount: Number(advanceAmount),
+      advanceMode,
       photoGroups,
       images: [
         ...keptExistingImages,
         ...newImages.map((image) => ({
           imageUrl: image.previewUrl,
           storagePath: image.previewUrl,
-          fileName: image.file.name,
           groupId: image.groupId,
         })),
       ],
@@ -278,6 +308,7 @@ export default function EstimateForm({
     [
       address,
       advanceAmount,
+      advanceMode,
       customerName,
       customerPhone,
       date,
@@ -373,6 +404,39 @@ export default function EstimateForm({
       : upload.request.catch(() => startUpload(image));
   };
 
+  // Shows the crop dialog for one photo. Resolves to null if it is skipped.
+  const askCrop = (file, position, total) =>
+    new Promise((resolve) => {
+      const url = URL.createObjectURL(file);
+      const close = (answer) => {
+        setCropping(null);
+        URL.revokeObjectURL(url);
+        resolve(answer);
+      };
+      setCropping({
+        url,
+        position,
+        total,
+        onDone: (crop, { addRest = false } = {}) => close({ crop, addRest }),
+        onSkip: () => close(null),
+      });
+    });
+
+  const choosePhotos = async (files) => {
+    const chosen = [];
+    for (let index = 0; index < files.length; index += 1) {
+      const answer = await askCrop(files[index], index + 1, files.length);
+      if (answer) chosen.push({ original: files[index], crop: answer.crop });
+      if (answer?.addRest) {
+        files
+          .slice(index + 1)
+          .forEach((original) => chosen.push({ original, crop: null }));
+        break;
+      }
+    }
+    return chosen;
+  };
+
   const addPhotos = async (files, groupId) => {
     const validFiles = files.filter((file) => {
       if (!allowedImageTypes.includes(file.type)) {
@@ -388,15 +452,19 @@ export default function EstimateForm({
       return true;
     });
 
-    if (!validFiles.length) return;
+    const photos = await choosePhotos(validFiles);
+    if (photos.length) preparePhotos(photos, groupId);
+    return photos.length > 0;
+  };
 
-    setPreparing((current) => [...current, ...validFiles.map(() => groupId)]);
+  const preparePhotos = async (photos, groupId) => {
+    setPreparing((current) => [...current, ...photos.map(() => groupId)]);
     let originalSize = 0;
     let finalSize = 0;
     // One at a time: several full-size photos at once can exhaust a phone.
-    for (const original of validFiles) {
+    for (const { original, crop } of photos) {
       try {
-        const file = await compressImage(original);
+        const file = await compressImage(original, crop);
         if (file.size > maxUploadSize) {
           throw new Error(`${original.name} is too large to upload.`);
         }
@@ -489,6 +557,9 @@ export default function EstimateForm({
     if (customerPhone.trim() && !toWhatsAppNumber(customerPhone)) {
       return "Enter a valid 10-digit mobile number.";
     }
+    if (isFinalBill && !customerPhone.trim()) {
+      return "A final bill needs the mobile number for the customer's account.";
+    }
     if (!address.trim()) return "Customer address is required.";
     if (!usesSeries && !estimateNumber.trim()) return "Bill number is required.";
     if (!date) return "Bill date is required.";
@@ -523,6 +594,9 @@ export default function EstimateForm({
       }
       if (payable < 0) {
         return "Discount and advance cannot be more than the bill amount.";
+      }
+      if (Number(advanceAmount) > 0 && !advanceMode) {
+        return "Choose how the advance was paid: Cash or Google Pay.";
       }
     }
     return "";
@@ -568,6 +642,7 @@ export default function EstimateForm({
           isFinalBill,
           discount: Number(discount),
           advanceAmount: Number(advanceAmount),
+          advanceMode: Number(advanceAmount) > 0 ? advanceMode : "",
           photoGroups: groupPhotos(photoGroups, images).map(({ id, note }) => ({
             id,
             note: note.trim(),
@@ -584,6 +659,18 @@ export default function EstimateForm({
       }
       firestoreSaved = true;
       uploadsRef.current.clear();
+
+      if (initialEstimate?.isFinalBill) {
+        await movePayments(
+          "customer",
+          initialEstimate.customerPhone,
+          payload.customerPhone,
+        ).catch(() => {
+          toast.error(
+            "The bill was saved, but the payments are still under the old mobile number.",
+          );
+        });
+      }
 
       // Sync the form before image cleanup so a cleanup failure cannot cause
       // already saved images to be uploaded again on the next save.
@@ -740,16 +827,19 @@ export default function EstimateForm({
               />
             </div>
             <div className="field field-phone">
-              <label htmlFor="customerPhone">Mobile no. (not on bill)</label>
-              <input
+              <label htmlFor="customerPhone">Mobile no.</label>
+              <PhoneInput
                 id="customerPhone"
-                type="tel"
-                inputMode="tel"
-                autoComplete="off"
                 value={customerPhone}
-                onChange={(event) => setCustomerPhone(event.target.value)}
+                onChange={setCustomerPhone}
+                options={customerOptions}
+                onSelect={(customer) => {
+                  setCustomerPhone(customer.phone);
+                  setCustomerName(customer.name);
+                  setAddress(customer.address);
+                }}
                 disabled={readOnly}
-                placeholder={readOnly ? "" : "For WhatsApp"}
+                placeholder={readOnly ? "" : "For bill and WhatsApp"}
               />
             </div>
             <div className="field field-bill-number">
@@ -929,7 +1019,17 @@ export default function EstimateForm({
                       ["discount", "Discount", discount, setDiscount],
                     ].map(([id, label, value, setValue]) => (
                       <tr className="adjustment-row" key={id}>
-                        <td colSpan={3} className="add-item-cell" />
+                        <td colSpan={3} className="add-item-cell">
+                          {id === "advanceAmount" && Number(value) > 0 ? (
+                            <PaymentModeField
+                              value={advanceMode}
+                              onChange={setAdvanceMode}
+                              name="advanceMode"
+                              label="Advance paid by"
+                              disabled={readOnly}
+                            />
+                          ) : null}
+                        </td>
                         <th scope="row">
                           <label htmlFor={id}>{label}</label>
                         </th>
@@ -975,7 +1075,8 @@ export default function EstimateForm({
                   {isFinalBill ? (
                     <p>
                       Each group is printed with its photos on the left and its
-                      note on the right.
+                      note in a box on the right. Every new line of a note
+                      becomes a bullet point.
                     </p>
                   ) : null}
                 </div>
@@ -1024,14 +1125,14 @@ export default function EstimateForm({
                   <div className="image-grid">
                     {keptExistingImages
                       .filter((image) => isInGroup(image, group))
-                      .map((image) => (
+                      .map((image, index) => (
                         <div className="image-card" key={image.storagePath}>
-                          <img src={image.imageUrl} alt={image.fileName} />
+                          <img src={image.imageUrl} alt={`Photo ${index + 1}`} />
                           <button
                             type="button"
                             onClick={() => removeExistingImage(image)}
                             disabled={saving}
-                            aria-label={`Remove ${image.fileName}`}
+                            aria-label={`Remove photo ${index + 1}`}
                           >
                             <Trash2 size={16} />
                           </button>
@@ -1073,8 +1174,8 @@ export default function EstimateForm({
                         onChange={(note) => updatePhotoNote(group.id, note)}
                         disabled={saving}
                         maxLength={1000}
-                        rows={2}
-                        placeholder="Type a note for these photos"
+                        rows={4}
+                        placeholder="Type one point, then press Enter for the next"
                       />
                     </div>
                   ) : null}
@@ -1112,6 +1213,7 @@ export default function EstimateForm({
                   onClose={() => setCameraGroupId("")}
                 />
               ) : null}
+              {cropping ? <CropDialog key={cropping.url} {...cropping} /> : null}
             </div>
           ) : null}
 

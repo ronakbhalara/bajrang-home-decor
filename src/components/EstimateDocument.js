@@ -78,6 +78,7 @@ export default function EstimateDocument({
         <BillTemplate
           key={`bill-${pageIndex}`}
           customerName={estimate.customerName}
+          customerPhone={estimate.customerPhone}
           address={estimate.address}
           estimateNumber={estimate.estimateNumber}
           date={estimate.date}

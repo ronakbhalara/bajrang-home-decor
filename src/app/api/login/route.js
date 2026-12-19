@@ -1,90 +1,85 @@
-import { getAdminProfile } from "@/lib/admin-profile";
 import { verifyPassword } from "@/lib/password.mjs";
-import { createSessionToken } from "@/lib/session.mjs";
-
-const jsonResponse = (body, status, headers = {}) =>
-  new Response(JSON.stringify(body), {
-    status,
-    headers: { "Content-Type": "application/json", ...headers },
-  });
+import {
+  getAdminProfile,
+  getCredentialId,
+  jsonResponse,
+  refuseOtherOrigins,
+} from "@/lib/server/auth";
+import { clearLoginAttempts, startLoginAttempt } from "@/lib/server/login-limit";
+import { createSessionCookie } from "@/lib/session.mjs";
 
 export async function POST(request) {
+  const refused = refuseOtherOrigins(request);
+  if (refused) return refused;
+
+  let email;
+  let password;
   try {
-    const { email, password } = await request.json();
+    ({ email, password } = await request.json());
+  } catch {
+    // Reported below.
+  }
+  if (
+    typeof email !== "string" ||
+    typeof password !== "string" ||
+    !email.trim() ||
+    !password ||
+    email.length > 320 ||
+    password.length > 1000
+  ) {
+    return jsonResponse({ error: "Email and password are required." }, 400);
+  }
 
-    if (
-      typeof email !== "string" ||
-      typeof password !== "string" ||
-      !email.trim() ||
-      !password
-    ) {
+  const normalizedEmail = email.trim().toLowerCase();
+  // The password is checked for a wrong email too, so the time the answer
+  // takes does not tell which of the two was wrong.
+  const isValidLogin = (profile) => {
+    const isPasswordValid = verifyPassword(
+      password,
+      profile?.passwordHash,
+      profile?.passwordSalt,
+    );
+    return (
+      isPasswordValid &&
+      profile.email === normalizedEmail &&
+      profile.role === "admin"
+    );
+  };
+
+  try {
+    if (!(await startLoginAttempt(request))) {
       return jsonResponse(
-        { error: "Email and password are required." },
-        400,
+        { error: "Too many wrong attempts. Please try again in 15 minutes." },
+        429,
       );
     }
 
-    if (
-      !process.env.NEXT_PUBLIC_FIREBASE_API_KEY ||
-      !process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID
-    ) {
-      return jsonResponse(
-        { error: "Firebase configuration is incomplete." },
-        500,
-      );
+    let { profile, isCached } = await getAdminProfile();
+    let isValid = isValidLogin(profile);
+    if (!isValid && isCached) {
+      // The password may have been changed since the profile was loaded.
+      ({ profile } = await getAdminProfile({ refresh: true }));
+      isValid = isValidLogin(profile);
     }
-
-    const normalizedEmail = email.trim().toLowerCase();
-    const isValidLogin = (profile) =>
-      profile?.email === normalizedEmail &&
-      profile.role === "admin" &&
-      verifyPassword(password, profile.passwordHash, profile.passwordSalt);
-
-    let valid;
-    try {
-      const { profile, isCached } = await getAdminProfile();
-      valid = isValidLogin(profile);
-      if (!valid && isCached) {
-        // The password may have been changed since the profile was loaded.
-        valid = isValidLogin(
-          (await getAdminProfile({ refresh: true })).profile,
-        );
-      }
-    } catch (error) {
-      console.error(error);
-      return jsonResponse(
-        { error: "Login is temporarily unavailable. Please try again." },
-        502,
-      );
-    }
-
-    if (!valid) {
+    if (!isValid) {
       return jsonResponse(
         { error: "The email or password is incorrect." },
         401,
       );
     }
 
-    const sessionToken = createSessionToken(normalizedEmail);
-    const cookie = [
-      `admin_session=${sessionToken}`,
-      "HttpOnly",
-      "SameSite=Lax",
-      "Path=/",
-      "Max-Age=604800",
-      process.env.NODE_ENV === "production" ? "Secure" : "",
-    ]
-      .filter(Boolean)
-      .join("; ");
-
+    await clearLoginAttempts(request);
     return jsonResponse({ success: true }, 200, {
-      "Set-Cookie": cookie,
+      "Set-Cookie": createSessionCookie(
+        normalizedEmail,
+        getCredentialId(profile),
+      ),
     });
   } catch (error) {
-    console.error("Login API error:", error);
+    console.error("Login failed:", error.message);
     return jsonResponse(
-      { error: "Unable to process the login request." },
-      500,
+      { error: "Login is temporarily unavailable. Please try again." },
+      503,
     );
   }
 }

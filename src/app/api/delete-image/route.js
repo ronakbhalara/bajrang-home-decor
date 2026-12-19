@@ -1,11 +1,6 @@
 import { createHash } from "crypto";
-import { getSessionFromRequest } from "@/lib/session.mjs";
-
-const jsonResponse = (body, status) =>
-  new Response(JSON.stringify(body), {
-    status,
-    headers: { "Content-Type": "application/json" },
-  });
+import { PHOTO_PATH } from "@/lib/record-schema";
+import { jsonResponse, withAdmin } from "@/lib/server/auth";
 
 const createSignature = (params) => {
   const signatureBase = Object.entries(params)
@@ -18,14 +13,11 @@ const createSignature = (params) => {
     .digest("hex");
 };
 
-export async function POST(request) {
-  if (!getSessionFromRequest(request)) {
-    return jsonResponse({ error: "Unauthorized." }, 401);
-  }
-
+export const POST = withAdmin(async (request) => {
   try {
     const { storagePath } = await request.json();
-    if (typeof storagePath !== "string" || !storagePath) {
+    // Only photos of bills, not other files of the Cloudinary account.
+    if (typeof storagePath !== "string" || !PHOTO_PATH.test(storagePath)) {
       return jsonResponse({ error: "Image path is required." }, 400);
     }
 
@@ -71,4 +63,4 @@ export async function POST(request) {
       500,
     );
   }
-}
+});

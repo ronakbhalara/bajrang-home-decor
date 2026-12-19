@@ -1,32 +1,8 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
-    function isAuthorizedAdmin() {
-      return request.auth != null
-        && request.auth.token.email == "admin@gmail.com";
-    }
-
-    match /estimates/{estimateId} {
-      allow read, create, update, delete: if isAuthorizedAdmin();
-    }
-
-    match /admins/{adminId} {
-      allow read: if isAuthorizedAdmin();
-      allow create, update: if isAuthorizedAdmin()
-        && adminId == request.auth.uid
-        && request.resource.data.uid == request.auth.uid
-        && request.resource.data.email == request.auth.token.email
-        && request.resource.data.role == "admin"
-        && request.resource.data.passwordHash is string
-        && request.resource.data.passwordSalt is string;
-      allow delete: if false;
-    }
-
-    match /users/{userId} {
-      allow read: if true;
-      allow write: if false;
-    }
-
+    // Nobody reads or writes directly, logged in or not. Only the server of the
+    // app gets in: its service account is not subject to these rules.
     match /{document=**} {
       allow read, write: if false;
     }

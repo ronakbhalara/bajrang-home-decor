@@ -12,6 +12,14 @@ export const formatCurrency = (value) =>
 
 export const formatAmount = (value) => formatNumber(value);
 
+export const getToday = () =>
+  new Date(Date.now() - new Date().getTimezoneOffset() * 60000)
+    .toISOString()
+    .slice(0, 10);
+
+// Day-month-year, as on the printed bill.
+export const formatDate = (date) => (date || "").split("-").reverse().join("-");
+
 const toLatinDigits = (value) =>
   String(value ?? "").replace(/[૦-૯]/g, (digit) => "૦૧૨૩૪૫૬૭૮૯".indexOf(digit));
 
@@ -51,7 +59,7 @@ export const calculateGrandTotal = (items) =>
       100,
   ) / 100;
 
-const toAmount = (value) => Math.round((Number(value) || 0) * 100) / 100;
+export const toAmount = (value) => Math.round((Number(value) || 0) * 100) / 100;
 
 // What is left to pay. Only a final bill has a discount and an advance;
 // grandTotal is always the sum of the items.
@@ -71,10 +79,11 @@ export const getBillSummary = ({
   isFinalBill,
   discount,
   advanceAmount,
+  advanceMode,
 }) => {
   if (!isFinalBill) return [];
   const deductions = [
-    { label: "Advance", amount: -toAmount(advanceAmount) },
+    { label: "Advance", amount: -toAmount(advanceAmount), mode: advanceMode },
     { label: "Discount", amount: -toAmount(discount) },
   ].filter(({ amount }) => amount);
   return deductions.length
@@ -136,3 +145,37 @@ export const createEmptyItem = () => ({
   rate: "",
   amount: 0,
 });
+
+const SMALL_NUMBERS =
+  "Zero One Two Three Four Five Six Seven Eight Nine Ten Eleven Twelve Thirteen Fourteen Fifteen Sixteen Seventeen Eighteen Nineteen".split(
+    " ",
+  );
+const TENS = "Twenty Thirty Forty Fifty Sixty Seventy Eighty Ninety".split(" ");
+
+const numberInWords = (number) => {
+  if (number < 20) return SMALL_NUMBERS[number];
+  if (number < 100) {
+    return [TENS[Math.floor(number / 10) - 2], number % 10 && SMALL_NUMBERS[number % 10]]
+      .filter(Boolean)
+      .join(" ");
+  }
+  const [size, name] = [
+    [10000000, "Crore"],
+    [100000, "Lakh"],
+    [1000, "Thousand"],
+    [100, "Hundred"],
+  ].find(([unit]) => number >= unit);
+  const rest = number % size;
+  return [numberInWords(Math.floor(number / size)), name, rest && numberInWords(rest)]
+    .filter(Boolean)
+    .join(" ");
+};
+
+// 10500.5 is "Rupees Ten Thousand Five Hundred and Fifty Paise Only".
+export const amountInWords = (amount) => {
+  const totalPaise = Math.round((Number(amount) || 0) * 100);
+  const paise = totalPaise % 100;
+  return `Rupees ${numberInWords(Math.floor(totalPaise / 100))}${
+    paise ? ` and ${numberInWords(paise)} Paise` : ""
+  } Only`;
+};

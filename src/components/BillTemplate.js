@@ -2,6 +2,7 @@
 
 /* eslint-disable @next/next/no-img-element */
 import { forwardRef } from "react";
+import PaymentIcon from "@/components/PaymentIcon";
 import { formatAmount, formatQuantity } from "@/lib/format";
 
 export const ROW_COUNT = 23;
@@ -15,6 +16,7 @@ const formatBillDate = (date) => {
 const BillTemplate = forwardRef(function BillTemplate(
   {
     customerName = "",
+    customerPhone = "",
     address = "",
     estimateNumber = "",
     date = "",
@@ -43,13 +45,28 @@ const BillTemplate = forwardRef(function BillTemplate(
         <img className="bill-background" src="/final-bill-overlay.png" alt="" />
       ) : null}
 
-      <div className="bill-field bill-customer-name">{customerName}</div>
-      <div className="bill-field bill-number">{estimateNumber}</div>
-      <div className="bill-customer-address">
+      <div
+        className={`bill-field bill-customer-name${customerName.length > 34 ? " is-long" : ""}`}
+      >
+        {customerName}
+      </div>
+      <div
+        className={`bill-field bill-number${estimateNumber.length > 9 ? " is-long" : ""}`}
+      >
+        {estimateNumber}
+      </div>
+      <div
+        className={`bill-customer-address${address.length > 85 ? " is-long" : ""}`}
+      >
         <span className="bill-address-spacer" />
         {address}
       </div>
       <div className="bill-field bill-date">{formatBillDate(date)}</div>
+      <div
+        className={`bill-field bill-customer-phone${customerPhone.length > 12 ? " is-long" : ""}`}
+      >
+        {customerPhone}
+      </div>
 
       <div className="bill-items">
         {lines.map((row, index) => {
@@ -72,7 +89,7 @@ const BillTemplate = forwardRef(function BillTemplate(
             <div className="bill-item-row" key={index}>
               <span>{row?.number}</span>
               <span>{item?.description}</span>
-              <span className={quantity.length > 8 ? "is-long" : undefined}>
+              <span className={quantity.length > 10 ? "is-long" : undefined}>
                 {quantity}
               </span>
               <span>{item ? formatAmount(item.rate) : ""}</span>
@@ -80,11 +97,13 @@ const BillTemplate = forwardRef(function BillTemplate(
             </div>
           );
         })}
-        {summary.map(({ label, amount }) => (
+        {summary.map(({ label, amount, mode }) => (
           <div className="bill-item-row" key={label}>
             <span />
             <span />
-            <span />
+            <span>
+              <PaymentIcon mode={mode} />
+            </span>
             <span>{label}</span>
             <span>{formatAmount(amount)}</span>
           </div>

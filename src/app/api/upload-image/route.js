@@ -1,14 +1,19 @@
 import { createHash } from "crypto";
-import { getSessionFromRequest } from "@/lib/session.mjs";
+import { jsonResponse, withAdmin } from "@/lib/server/auth";
 
 const allowedTypes = ["image/jpeg", "image/png", "image/webp"];
 const maxSize = 10 * 1024 * 1024;
 
-const jsonResponse = (body, status) =>
-  new Response(JSON.stringify(body), {
-    status,
-    headers: { "Content-Type": "application/json" },
-  });
+// The type a browser reports can be made up; the first bytes of the file tell.
+const isImage = async (file) => {
+  const bytes = Buffer.from(await file.slice(0, 12).arrayBuffer());
+  return (
+    bytes.subarray(0, 3).equals(Buffer.from([0xff, 0xd8, 0xff])) ||
+    bytes.subarray(0, 4).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47])) ||
+    (bytes.toString("latin1", 0, 4) === "RIFF" &&
+      bytes.toString("latin1", 8, 12) === "WEBP")
+  );
+};
 
 const createSignature = (params) => {
   const signatureBase = Object.entries(params)
@@ -21,11 +26,7 @@ const createSignature = (params) => {
     .digest("hex");
 };
 
-export async function POST(request) {
-  if (!getSessionFromRequest(request)) {
-    return jsonResponse({ error: "Unauthorized." }, 401);
-  }
-
+export const POST = withAdmin(async (request) => {
   try {
     const formData = await request.formData();
     const file = formData.get("file");
@@ -35,7 +36,12 @@ export async function POST(request) {
       return jsonResponse({ error: "An image file is required." }, 400);
     }
 
-    if (!allowedTypes.includes(file.type)) {
+    // It becomes part of the folder name.
+    if (typeof estimateId !== "string" || !/^[\w-]{1,64}$/.test(estimateId)) {
+      return jsonResponse({ error: "The bill is not valid." }, 400);
+    }
+
+    if (!allowedTypes.includes(file.type) || !(await isImage(file))) {
       return jsonResponse(
         { error: "Only JPG, JPEG, PNG and WEBP images are supported." },
         400,
@@ -58,7 +64,7 @@ export async function POST(request) {
     }
 
     const timestamp = Math.floor(Date.now() / 1000);
-    const folder = `estimates/admin/${estimateId || "unassigned"}`;
+    const folder = `estimates/admin/${estimateId}`;
     const params = { folder, timestamp };
     const uploadForm = new FormData();
     uploadForm.append("file", file);
@@ -88,9 +94,6 @@ export async function POST(request) {
       {
         imageUrl: uploaded.secure_url,
         storagePath: uploaded.public_id,
-        fileName: file.name,
-        fileType: file.type,
-        fileSize: file.size,
       },
       200,
     );
@@ -101,4 +104,4 @@ export async function POST(request) {
       500,
     );
   }
-}
+});

@@ -22,7 +22,8 @@ const getWordAtCaret = (input) => {
 /**
  * Text input (or textarea, with `multiline`) that offers Gujarati for words
  * typed in English ("sofa" -> "સોફા"). Enter or a click on a suggestion
- * converts the word; Space, or leaving the field, keeps it in English.
+ * converts the word; Space, or leaving the field, keeps it in English. In a
+ * textarea, Shift+Enter keeps the word in English and starts a new line.
  */
 export default function GujaratiInput({
   value,
@@ -85,7 +86,12 @@ export default function GujaratiInput({
 
   const convertWord = async (target) => {
     const suggestions = await fetchSuggestions(target.word);
-    if (suggestions[0]) replaceWord(target, suggestions[0]);
+    if (suggestions[0]) {
+      replaceWord(target, suggestions[0]);
+    } else if (multiline) {
+      // Nothing to convert, so Enter starts a new line as usual.
+      replaceWord(target, `${target.word}\n`);
+    }
   };
 
   const selectOption = (option) => {
@@ -142,7 +148,9 @@ export default function GujaratiInput({
   const handleKeyDown = (event) => {
     if (event.nativeEvent.isComposing) return;
 
-    if (event.key === "Enter") {
+    if (event.key === "Enter" && event.shiftKey && multiline) {
+      closeMenu();
+    } else if (event.key === "Enter") {
       // Enter can come before the suggestions have loaded.
       const target = menu ? null : getWordAtCaret(event.target);
       if (!menu && !target) return;

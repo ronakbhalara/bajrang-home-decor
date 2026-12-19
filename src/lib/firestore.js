@@ -1,21 +1,5 @@
-import {
-  collection,
-  deleteDoc,
-  doc,
-  getDoc,
-  getDocs,
-  getDocsFromServer,
-  limit,
-  orderBy,
-  query,
-  serverTimestamp,
-  setDoc,
-  updateDoc,
-  where,
-} from "firebase/firestore";
-import { db } from "@/lib/firebase";
-
-const estimatesCollection = collection(db, "estimates");
+import { callApi } from "@/lib/api";
+import { expandBill } from "@/lib/compact";
 
 // The last loaded list, kept in memory so pages open without waiting.
 const CACHE_TIME = 60 * 1000;
@@ -30,14 +14,9 @@ export function listEstimates() {
   if (isFresh()) return Promise.resolve(cache.estimates);
   if (pending) return pending;
 
-  const request = getDocs(
-    query(estimatesCollection, orderBy("createdAt", "desc")),
-  )
-    .then((snapshot) => {
-      const estimates = snapshot.docs.map((documentSnapshot) => ({
-        id: documentSnapshot.id,
-        ...documentSnapshot.data(),
-      }));
+  const request = callApi("listBills")
+    .then((bills) => {
+      const estimates = bills.map(expandBill);
       // A save during the request replaces it, so this result may be outdated.
       if (pending === request) cache = { estimates, loadedAt: Date.now() };
       return estimates;
@@ -61,60 +40,21 @@ const reloadEstimates = () => {
   preloadEstimates();
 };
 
-const FIRST_BILL_NUMBER = 1501;
-
-// Bills in the series carry a numeric seriesNumber. Older bills have random
-// numbers, so they do not move the series; a number they already use is skipped.
-export async function getNextBillNumber() {
-  const latest = await getDocsFromServer(
-    query(estimatesCollection, orderBy("seriesNumber", "desc"), limit(1)),
-  );
-  let number = latest.empty
-    ? FIRST_BILL_NUMBER
-    : latest.docs[0].data().seriesNumber + 1;
-
-  const isUsed = async () =>
-    !(
-      await getDocsFromServer(
-        query(
-          estimatesCollection,
-          where("estimateNumber", "==", String(number)),
-          limit(1),
-        ),
-      )
-    ).empty;
-  while (await isUsed()) number += 1;
-
-  return number;
-}
+export const getNextBillNumber = () => callApi("nextBillNumber");
 
 // Without an estimateNumber the bill gets the next number of the series.
 // Returns the number it was saved with.
 export async function createEstimate(estimate, estimateId) {
-  const documentReference = doc(db, "estimates", estimateId);
-  const numbering = {};
-  if (!estimate.estimateNumber) {
-    numbering.seriesNumber = await getNextBillNumber();
-    numbering.estimateNumber = String(numbering.seriesNumber);
-  }
-  await setDoc(documentReference, {
-    ...estimate,
-    ...numbering,
-    estimateId,
-    createdAt: serverTimestamp(),
-    updatedAt: serverTimestamp(),
+  const number = await callApi("createBill", {
+    id: estimateId,
+    record: estimate,
   });
   reloadEstimates();
-
-  return numbering.estimateNumber || estimate.estimateNumber;
+  return number;
 }
 
 export async function updateEstimate(estimateId, estimate) {
-  await updateDoc(doc(db, "estimates", estimateId), {
-    ...estimate,
-    estimateId,
-    updatedAt: serverTimestamp(),
-  });
+  await callApi("updateBill", { id: estimateId, record: estimate });
   reloadEstimates();
 }
 
@@ -123,14 +63,12 @@ export async function getEstimate(estimateId) {
     isFresh() && cache.estimates.find((item) => item.id === estimateId);
   if (cached) return cached;
 
-  const snapshot = await getDoc(doc(db, "estimates", estimateId));
-  if (!snapshot.exists()) {
-    throw new Error("Estimate not found");
-  }
-  return { id: snapshot.id, ...snapshot.data() };
+  const bill = await callApi("getBill", { id: estimateId });
+  if (!bill) throw new Error("Estimate not found");
+  return expandBill(bill);
 }
 
 export async function deleteEstimate(estimateId) {
-  await deleteDoc(doc(db, "estimates", estimateId));
+  await callApi("deleteBill", { id: estimateId });
   reloadEstimates();
 }

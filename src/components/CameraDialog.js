@@ -13,7 +13,10 @@ const getCameraError = (error) => {
   return "The camera could not be started. Close other apps that use it and try again.";
 };
 
-/** Live camera for computers; phones open their own camera app instead. */
+/**
+ * Live camera for computers; phones open their own camera app instead.
+ * `onCapture` resolves to true when the photo was kept.
+ */
 export default function CameraDialog({ onCapture, onClose }) {
   const dialogRef = useRef(null);
   const videoRef = useRef(null);
@@ -61,16 +64,16 @@ export default function CameraDialog({ onCapture, onClose }) {
     canvas.width = video.videoWidth;
     canvas.height = video.videoHeight;
     canvas.getContext("2d").drawImage(video, 0, 0);
-    setCount((current) => current + 1);
     canvas.toBlob(
-      (blob) => {
+      async (blob) => {
         if (!blob) {
           setError("The photo could not be taken. Please try again.");
           return;
         }
-        onCapture(
+        const kept = await onCapture(
           new File([blob], `photo-${Date.now()}.jpg`, { type: "image/jpeg" }),
         );
+        if (kept) setCount((current) => current + 1);
       },
       "image/jpeg",
       0.95,

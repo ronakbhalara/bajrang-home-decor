@@ -10,9 +10,7 @@ Professional Next.js admin panel for Bajrang Home Decor estimates.
    npm install
    ```
 
-2. Configure Firebase and Cloudinary values in `.env.local`.
-
-   Firebase values come from `firebase.txt`. Cloudinary values are server-only:
+2. Configure the Cloudinary values in `.env.local`. They are server-only:
 
    ```text
    CLOUDINARY_CLOUD_NAME=
@@ -28,23 +26,36 @@ Professional Next.js admin panel for Bajrang Home Decor estimates.
 
    Keep this value private and do not reuse the admin password.
 
-4. Create the Firestore admin user:
+4. Add the Firebase service account. In the Firebase console open Project
+   settings, Service accounts, Generate new private key, then:
 
    ```bash
-   npm run setup-user -- admin@example.com your-password
+   npm run setup-firebase -- "path to the downloaded key"
+   ```
+
+   This writes `FIREBASE_SERVICE_ACCOUNT` to `.env.local`. The hosting needs the
+   same variable. Whoever has this key can open the whole database: never commit
+   or send it, and delete the downloaded file.
+
+5. Create the admin user, or change the password:
+
+   ```bash
+   npm run setup-user -- admin@example.com
    ```
 
    This creates or updates `users/admin` with email, role and a salted scrypt
    password hash. The original password is never written to Firestore and
    admin credentials do not need to be stored in `.env.local`.
 
-5. Deploy Firestore rules:
+6. Deploy Firestore rules, only after the new version of the app is online with
+   the service account; older versions cannot reach the database afterwards:
 
    ```bash
    firebase deploy --only firestore:rules
+   npm run check-security
    ```
 
-6. Start the application:
+7. Start the application:
 
    ```bash
    npm run dev
@@ -54,9 +65,15 @@ Professional Next.js admin panel for Bajrang Home Decor estimates.
 
 The login page sends `POST /api/login`. The API reads `users/admin`, compares
 the submitted password with the stored scrypt hash, and creates a signed
-HttpOnly session cookie. The server keeps this profile in memory for up to five
-minutes, so an old password can still work for that long after a change unless
-the server is restarted. Firebase Authentication is not required.
+HttpOnly session cookie. After five wrong attempts an address has to wait 15
+minutes. Changing the password ends all sessions within a minute. Firebase
+Authentication is not required.
+
+## Database access
+
+The browser never opens Firestore. It sends every request to `/api/data`, which
+checks the session and the values and then uses the service account. The
+Firestore rules refuse everyone else.
 
 ## Cloudinary image storage
 

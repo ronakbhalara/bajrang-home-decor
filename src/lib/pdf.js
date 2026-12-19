@@ -2,11 +2,13 @@
 
 import { flushSync } from "react-dom";
 import { createRoot } from "react-dom/client";
+import AccountDocument from "@/components/AccountDocument";
 import EstimateDocument from "@/components/EstimateDocument";
 import { toWhatsAppNumber } from "@/lib/phone";
 
 // Printers cannot print up to the paper edge, so each page is shrunk to leave a
-// white margin. Matches the print styles in globals.css.
+// white margin. The print styles in globals.css use their own size and position,
+// set for the shop printer.
 const PAGE_WIDTH = 210;
 const PAGE_HEIGHT = 297;
 const PAGE_SCALE = 0.9333;
@@ -21,6 +23,8 @@ export const loadPdfTools = async () => {
 };
 
 export const waitForImages = async (container) => {
+  // Fonts only start to load once the text has been laid out.
+  container.getBoundingClientRect();
   await document.fonts.ready;
   await Promise.all(
     [...container.querySelectorAll("img")].map(
@@ -51,19 +55,10 @@ const loadImageDataUrl = async (url) => {
   });
 };
 
-const getPdfFileName = (estimate) =>
-  `${estimate.isFinalBill ? "Final-Bill" : "Estimate"}-${estimate.estimateNumber || estimate.id || "Bill"}.pdf`.replace(
-    /[^a-zA-Z0-9_.-]/g,
-    "-",
-  );
+const toFileName = (name) => `${name.replace(/[^a-zA-Z0-9_.-]/g, "-")}.pdf`;
 
-export async function generateEstimatePdfBlob(estimate) {
-  const [{ html2canvas, jsPDF }, preparedImages] = await Promise.all([
-    loadPdfTools(),
-    Promise.all(
-      (estimate.images || []).map((image) => loadImageDataUrl(image.imageUrl)),
-    ),
-  ]);
+async function renderPdf(element) {
+  const { html2canvas, jsPDF } = await loadPdfTools();
 
   const container = document.createElement("div");
   container.className = "pdf-render-container";
@@ -72,24 +67,18 @@ export async function generateEstimatePdfBlob(estimate) {
 
   try {
     flushSync(() => {
-      root.render(
-        <EstimateDocument
-          estimate={estimate}
-          preparedImages={preparedImages}
-          isPdf
-        />,
-      );
+      root.render(element);
     });
 
     await waitForImages(container);
     await new Promise((resolve) => requestAnimationFrame(resolve));
 
     const pages = [
-      ...container.querySelectorAll(".bill-template, .estimate-image-page"),
+      ...container.querySelectorAll(".bill-template, .estimate-image-page, .account-page"),
     ];
 
     if (!pages.length) {
-      throw new Error("No estimate pages were generated.");
+      throw new Error("No pages were generated.");
     }
 
     const pdf = new jsPDF({
@@ -143,15 +132,50 @@ const downloadBlob = (blob, fileName) => {
   setTimeout(() => URL.revokeObjectURL(url), 60000);
 };
 
-export async function downloadEstimatePdf(estimate) {
-  const blob = await generateEstimatePdfBlob(estimate);
-  downloadBlob(blob, getPdfFileName(estimate));
+async function createEstimatePdf(estimate) {
+  const [preparedImages] = await Promise.all([
+    Promise.all(
+      (estimate.images || []).map((image) => loadImageDataUrl(image.imageUrl)),
+    ),
+    loadPdfTools(),
+  ]);
+  return {
+    blob: await renderPdf(
+      <EstimateDocument
+        estimate={estimate}
+        preparedImages={preparedImages}
+        isPdf
+      />,
+    ),
+    fileName: toFileName(
+      `${estimate.isFinalBill ? "Final-Bill" : "Estimate"}-${estimate.estimateNumber || estimate.id || "Bill"}`,
+    ),
+  };
 }
 
-export async function shareEstimatePdf(estimate) {
-  const blob = await generateEstimatePdfBlob(estimate);
-  const fileName = getPdfFileName(estimate);
-  const phone = toWhatsAppNumber(estimate.customerPhone);
+const createAccountPdf = async (content) => ({
+  blob: await renderPdf(<AccountDocument content={content} isPdf />),
+  fileName: toFileName(content.fileName),
+});
+
+export async function downloadEstimatePdf(estimate) {
+  const { blob, fileName } = await createEstimatePdf(estimate);
+  downloadBlob(blob, fileName);
+}
+
+export async function downloadAccountPdf(content) {
+  const { blob, fileName } = await createAccountPdf(content);
+  downloadBlob(blob, fileName);
+}
+
+export const shareEstimatePdf = async (estimate) =>
+  sharePdf(await createEstimatePdf(estimate), estimate.customerPhone);
+
+export const shareAccountPdf = async (content) =>
+  sharePdf(await createAccountPdf(content), content.party.phone);
+
+async function sharePdf({ blob, fileName }, phoneNumber) {
+  const phone = toWhatsAppNumber(phoneNumber);
 
   // A web page can share a file or open a given chat, but not both at once.
   // This is the second choice, for customers missing from the share list.

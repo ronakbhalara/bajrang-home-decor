@@ -1,4 +1,4 @@
-import { Baloo_Bhai_2 } from "next/font/google";
+import { Baloo_Bhai_2, Montserrat } from "next/font/google";
 import { AuthProvider } from "@/context/AuthContext";
 import { Toaster } from "react-hot-toast";
 import "./globals.css";
@@ -6,6 +6,13 @@ import "./globals.css";
 const balooBhai = Baloo_Bhai_2({
   variable: "--font-baloo-bhai",
   subsets: ["gujarati", "latin"],
+});
+
+// The font of the printed bill, used for receipts and statements.
+const montserrat = Montserrat({
+  variable: "--font-montserrat",
+  subsets: ["latin", "latin-ext"],
+  preload: false,
 });
 
 export const metadata = {
@@ -17,12 +24,13 @@ export default function RootLayout({ children }) {
   return (
     <html
       lang="en"
-      className={`${balooBhai.variable} h-full antialiased`}
+      className={`${balooBhai.variable} ${montserrat.variable} h-full antialiased`}
     >
       <body className="min-h-full flex flex-col">
         <AuthProvider>{children}</AuthProvider>
         <Toaster
           position="top-right"
+          containerStyle={{ top: 80 }}
           toastOptions={{
             duration: 4000,
             style: {

@@ -1,6 +1,6 @@
 @import "tailwindcss";
 
-/* The panel follows the printed bill: letterhead, red band, ruled sheet. */
+/* The colours and the wave come from the printed bill. */
 :root {
   --navy: #1d1a55;
   --red: #bf3617;
@@ -9,6 +9,8 @@
   --teal: #0c5675;
   --desk: #e9ecee;
   --rule: #a3a2bd;
+  --line: #d9dbe4;
+  --field: #8b8aa8;
   --muted: #5c5b7a;
 }
 
@@ -36,6 +38,7 @@ body {
 
 button,
 input,
+select,
 textarea {
   font: inherit;
 }
@@ -160,127 +163,281 @@ button:disabled {
   border-bottom: 34px solid var(--red);
 }
 
-/* Letterhead and menu */
+/* Admin shell: sidebar, top bar and content */
 
 .admin-shell {
+  --sidebar-width: 248px;
   min-height: 100vh;
+  padding-left: var(--sidebar-width);
+  transition: padding-left 0.2s ease;
 }
 
-.letterhead {
+.admin-shell.is-collapsed {
+  --sidebar-width: 80px;
+}
+
+.sidebar {
+  position: fixed;
+  z-index: 40;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  display: flex;
+  overflow: hidden auto;
+  width: var(--sidebar-width);
+  flex-direction: column;
+  background: var(--navy);
+  color: #fff;
+  transition: width 0.2s ease;
+}
+
+/* The white top of the printed bill, with its wave running into the navy. */
+.sidebar-brand {
   position: relative;
-  overflow: hidden;
+  display: grid;
+  height: 186px;
+  flex: 0 0 auto;
+  justify-items: center;
+  padding-top: 14px;
   background: #fff;
+}
+
+.sidebar-brand img {
+  width: 138px;
+  height: auto;
 }
 
 .letterhead-wave {
   position: absolute;
   right: 0;
-  bottom: 0;
-  width: 52%;
-  height: 58px;
-}
-
-.login-foot .letterhead-wave {
+  bottom: -1px;
   width: 100%;
-  height: 96px;
+  height: 40px;
 }
 
-.letterhead-inner,
-.menu-band-inner,
-.admin-content {
-  width: min(100%, 1320px);
-  margin: 0 auto;
-  padding-right: 32px;
-  padding-left: 32px;
+.is-collapsed .sidebar-brand {
+  height: 92px;
+  padding-top: 12px;
 }
 
-.letterhead-inner {
-  position: relative;
+.is-collapsed .sidebar-brand img {
+  width: 60px;
+}
+
+.is-collapsed .sidebar-brand .letterhead-wave {
+  height: 16px;
+}
+
+.sidebar-close {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+}
+
+.sidebar-nav {
+  display: grid;
+  gap: 6px;
+  padding: 18px 12px;
+}
+
+.sidebar-link {
   display: flex;
-  height: 124px;
+  min-height: 48px;
+  flex: 0 0 auto;
   align-items: center;
-  gap: 26px;
-}
-
-.letterhead-logo {
-  width: 118px;
-  height: auto;
-}
-
-.letterhead-name {
-  width: 310px;
-  height: auto;
-}
-
-.letterhead-user {
-  display: flex;
-  align-items: center;
-  align-self: flex-start;
-  gap: 18px;
-  margin-top: 14px;
-  margin-left: auto;
-  color: var(--muted);
-  font-size: 16px;
-}
-
-.logout-button {
-  display: inline-flex;
-  min-height: 40px;
-  align-items: center;
-  gap: 7px;
+  gap: 13px;
+  padding: 8px 17px;
   border: 0;
+  border-radius: 8px;
   background: transparent;
-  color: var(--navy);
+  color: #d9d8ec;
+  font-size: 18px;
+  font-weight: 500;
+  line-height: 1.2;
+  text-align: left;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.sidebar-link svg {
+  flex: 0 0 auto;
+}
+
+.sidebar-link:hover {
+  background: rgb(255 255 255 / 10%);
+  color: #fff;
+}
+
+.sidebar-link.active {
+  background: var(--red);
+  color: #fff;
   font-weight: 600;
 }
 
-.logout-button:hover {
-  color: var(--red);
+.sidebar-link:focus-visible {
+  outline-color: #fff;
+  outline-offset: -3px;
 }
 
-.menu-band {
+/* Labels stay readable by screen readers when only icons are shown. */
+.is-collapsed .sidebar-link span {
+  position: absolute;
+  overflow: hidden;
+  width: 1px;
+  height: 1px;
+  clip-path: inset(50%);
+}
+
+.sidebar-logout {
+  margin: auto 12px 14px;
+}
+
+.sidebar-backdrop {
+  position: fixed;
+  z-index: 35;
+  inset: 0;
+  visibility: hidden;
+  background: rgb(18 16 54 / 55%);
+  opacity: 0;
+  transition:
+    opacity 0.2s ease,
+    visibility 0.2s;
+}
+
+.icon-button {
+  display: grid;
+  width: 44px;
+  height: 44px;
+  flex: 0 0 auto;
+  place-items: center;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--navy);
+}
+
+.icon-button:hover {
+  background: var(--desk);
+}
+
+.admin-body {
+  min-width: 0;
+}
+
+.topbar {
   position: sticky;
   z-index: 20;
   top: 0;
-  background: var(--red);
-}
-
-.menu-band-inner {
   display: flex;
-  gap: 4px;
-  padding-top: 6px;
+  height: 68px;
+  align-items: center;
+  gap: 14px;
+  padding: 0 28px 0 18px;
+  border-bottom: 1px solid var(--line);
+  background: #fff;
 }
 
-.menu-band a {
-  padding: 8px 22px 9px;
-  border-radius: 6px 6px 0 0;
-  color: #fff;
-  font-size: 18px;
-  font-weight: 600;
-  text-decoration: none;
+.topbar-name {
+  width: auto;
+  height: 34px;
 }
 
-.menu-band a:hover {
-  background: var(--red-dark);
+.topbar-user {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 12px;
+  margin-left: auto;
 }
 
-.menu-band a.active {
-  background: var(--desk);
-  color: var(--navy);
+.topbar-email {
+  overflow: hidden;
+  color: var(--muted);
+  font-size: 16px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
-.menu-band a:focus-visible {
-  outline-color: #fff;
-  outline-offset: -5px;
-}
-
-.menu-band a.active:focus-visible {
-  outline-color: var(--teal);
+.topbar-avatar {
+  display: grid;
+  width: 40px;
+  height: 40px;
+  flex: 0 0 auto;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--red-tint);
+  color: var(--red);
 }
 
 .admin-content {
-  padding-top: 28px;
-  padding-bottom: 48px;
+  width: min(100%, 1400px);
+  margin: 0 auto;
+  padding: 26px 28px 48px;
+}
+
+@media (min-width: 1100px) {
+  .topbar-menu,
+  .sidebar-close {
+    display: none;
+  }
+}
+
+/* Tablets and phones: the sidebar slides in over the page. */
+@media (max-width: 1099px) {
+  .admin-shell,
+  .admin-shell.is-collapsed {
+    --sidebar-width: min(280px, 84vw);
+    padding-left: 0;
+  }
+
+  .topbar-collapse {
+    display: none;
+  }
+
+  .sidebar {
+    visibility: hidden;
+    transform: translateX(-100%);
+    transition:
+      transform 0.22s ease,
+      visibility 0.22s;
+  }
+
+  .is-drawer-open .sidebar {
+    visibility: visible;
+    transform: none;
+    /* Visible at once, so that the close button can take the focus. */
+    transition: transform 0.22s ease;
+  }
+
+  .is-drawer-open .sidebar-backdrop {
+    visibility: visible;
+    opacity: 1;
+  }
+
+  .drawer-open {
+    overflow: hidden;
+  }
+
+  /* The icons-only choice is for wide screens. */
+  .is-collapsed .sidebar-brand {
+    height: 186px;
+    padding-top: 14px;
+  }
+
+  .is-collapsed .sidebar-brand img {
+    width: 138px;
+  }
+
+  .is-collapsed .sidebar-brand .letterhead-wave {
+    height: 40px;
+  }
+
+  .is-collapsed .sidebar-link span {
+    position: static;
+    width: auto;
+    height: auto;
+    clip-path: none;
+  }
 }
 
 /* Page heading and buttons */
@@ -337,7 +494,10 @@ button:disabled {
 
 .bill-sheet {
   position: relative;
+  overflow: clip;
   padding: 30px 34px 32px 48px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
   background: #fff;
 }
 
@@ -370,7 +530,7 @@ button:disabled {
   display: grid;
   grid-template-areas: "customer phone number" "address address date";
   grid-template-columns: minmax(0, 1fr) 220px 200px;
-  gap: 20px 36px;
+  gap: 18px 24px;
 }
 
 .field-customer {
@@ -396,43 +556,51 @@ button:disabled {
 .field label,
 .date-filter label {
   display: block;
+  margin-bottom: 4px;
   color: var(--muted);
   font-size: 16px;
   font-weight: 500;
 }
 
 .field input,
+.field select,
 .field textarea,
 .search-field input,
 .date-filter input {
   display: block;
   width: 100%;
-  height: 44px;
-  padding: 6px 2px;
-  border: 0;
-  border-bottom: 1.5px solid var(--navy);
-  border-radius: 0;
-  background: transparent;
+  height: 46px;
+  padding: 7px 12px;
+  border: 1px solid var(--field);
+  border-radius: 6px;
+  background: #fff;
   color: var(--navy);
-  font-size: 20px;
+  font-size: 18px;
   font-weight: 600;
   line-height: 30px;
 }
 
 .field textarea {
   height: auto;
-  min-height: 44px;
+  min-height: 46px;
   field-sizing: content;
   resize: vertical;
 }
 
 .field input:focus,
+.field select:focus,
 .field textarea:focus,
 .search-field input:focus,
 .date-filter input:focus {
-  border-bottom-color: var(--teal);
-  box-shadow: 0 2px 0 var(--teal);
+  border-color: var(--teal);
+  box-shadow: 0 0 0 2px var(--teal);
   outline: none;
+}
+
+.field input:disabled,
+.field textarea:disabled {
+  border-color: var(--line);
+  background: #f4f5f8;
 }
 
 input::placeholder,
@@ -825,6 +993,95 @@ textarea:disabled {
   font-size: 16px;
 }
 
+/* Wide enough for the handles, which stick out of the photo. */
+.crop-dialog {
+  padding: 20px;
+}
+
+.crop-dialog p {
+  margin: 0 0 18px;
+}
+
+.crop-photo {
+  position: relative;
+  width: fit-content;
+  margin: 0 auto;
+  background: var(--desk);
+  touch-action: none;
+  user-select: none;
+}
+
+.crop-photo img {
+  display: block;
+  max-width: min(720px, calc(100vw - 80px));
+  max-height: max(160px, calc(100dvh - 270px));
+  -webkit-touch-callout: none;
+}
+
+/* Darkens the part that is cut off. */
+.crop-shade {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+}
+
+.crop-shade div {
+  position: absolute;
+  box-shadow: 0 0 0 9999px rgb(0 0 0 / 55%);
+}
+
+.crop-frame {
+  position: absolute;
+  outline: 2px solid #fff;
+  box-shadow: 0 0 0 3px var(--navy);
+  cursor: move;
+  touch-action: none;
+}
+
+/* A large touch area around a small visible square. */
+.crop-handle {
+  position: absolute;
+  z-index: 1;
+  display: grid;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  border: 0;
+  background: none;
+  place-items: center;
+  touch-action: none;
+  transform: translate(-50%, -50%);
+}
+
+.crop-handle.is-edge {
+  z-index: 0;
+}
+
+.crop-handle::before {
+  width: 16px;
+  height: 16px;
+  border: 2px solid #fff;
+  border-radius: 3px;
+  background: var(--red);
+  content: "";
+}
+
+.crop-handle.is-edge::before {
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+}
+
+.crop-handle:focus-visible {
+  outline: 3px solid var(--teal);
+  outline-offset: -4px;
+}
+
+.crop-dialog .camera-actions {
+  flex-wrap: wrap;
+  margin-top: 22px;
+}
+
 .form-actions {
   display: flex;
   justify-content: flex-end;
@@ -839,15 +1096,20 @@ textarea:disabled {
 
 /* Estimate list */
 
+/* A container, as its width depends on the sidebar and not only the screen. */
 .list-sheet {
+  overflow: clip;
+  border: 1px solid var(--line);
+  border-radius: 10px;
   background: #fff;
+  container-type: inline-size;
 }
 
 .list-filters {
   display: flex;
   align-items: flex-end;
-  gap: 32px;
-  padding: 24px 28px;
+  gap: 20px;
+  padding: 22px 28px;
 }
 
 .search-field {
@@ -857,12 +1119,12 @@ textarea:disabled {
 
 .search-field svg {
   position: absolute;
-  bottom: 13px;
-  left: 2px;
+  bottom: 14px;
+  left: 14px;
 }
 
 .search-field input {
-  padding-left: 30px;
+  padding-left: 42px;
 }
 
 .date-filter {
@@ -884,7 +1146,7 @@ textarea:disabled {
 
 .estimate-list-table td {
   padding: 11px 14px;
-  border-bottom: 1px solid var(--rule);
+  border-bottom: 1px solid var(--line);
 }
 
 .estimate-list-table th:first-child,
@@ -894,6 +1156,10 @@ textarea:disabled {
 
 .estimate-list-table tbody tr:hover {
   background: #f4f5f8;
+}
+
+.estimate-list-table th {
+  white-space: nowrap;
 }
 
 .estimate-list-table .list-total {
@@ -967,6 +1233,290 @@ textarea:disabled {
   color: #fff;
 }
 
+/* Accounts */
+
+.account-tabs {
+  display: flex;
+  gap: 4px;
+  margin-bottom: 18px;
+  border-bottom: 2px solid var(--navy);
+}
+
+.account-tabs a {
+  padding: 9px 26px;
+  border-radius: 6px 6px 0 0;
+  font-size: 18px;
+  font-weight: 600;
+}
+
+.account-tabs a:hover {
+  background: #fff;
+}
+
+.account-tabs a[aria-current] {
+  background: var(--navy);
+  color: #fff;
+}
+
+.account-back {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--teal);
+  font-weight: 600;
+}
+
+.account-contact {
+  margin: 0;
+  color: var(--muted);
+}
+
+.account-warning {
+  margin: 0 0 18px;
+  padding: 10px 16px;
+  border-radius: 6px;
+  background: var(--red-tint);
+  color: var(--red-dark);
+  font-weight: 600;
+}
+
+.account-totals {
+  display: grid;
+  margin: 0;
+  padding: 18px 28px;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.list-filters + .account-totals {
+  padding-top: 0;
+}
+
+.account-totals dt {
+  color: var(--muted);
+  font-size: 16px;
+}
+
+.account-totals dd {
+  margin: 0;
+  font-size: 23px;
+  font-weight: 700;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+}
+
+.account-totals .is-balance dd,
+.account-table td.is-balance {
+  color: var(--red);
+}
+
+.account-table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.account-table th {
+  padding: 9px 12px;
+  background: var(--red);
+  color: #fff;
+  font-weight: 600;
+  text-align: left;
+  white-space: nowrap;
+}
+
+.account-table td {
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--line);
+  white-space: nowrap;
+}
+
+.account-table th:first-child,
+.account-table td:first-child {
+  padding-left: 28px;
+}
+
+.account-table th:last-child,
+.account-table td:last-child {
+  padding-right: 28px;
+}
+
+.account-table tbody tr:hover {
+  background: #f4f5f8;
+}
+
+.account-table .is-amount {
+  text-align: right;
+}
+
+.account-table td.is-amount {
+  font-weight: 600;
+}
+
+.account-table td.is-main {
+  white-space: normal;
+}
+
+.account-table .is-main a {
+  font-size: 19px;
+  font-weight: 600;
+  text-decoration: underline;
+  text-decoration-color: var(--rule);
+  text-underline-offset: 3px;
+}
+
+.account-table .is-main > span {
+  color: var(--muted);
+  font-size: 16px;
+}
+
+.account-credit {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 10px;
+}
+
+.account-table .account-bill-number {
+  white-space: normal;
+}
+
+.account-bill-number span {
+  display: block;
+  color: var(--muted);
+  font-size: 16px;
+}
+
+.table-actions a {
+  display: grid;
+  width: 42px;
+  height: 42px;
+  place-items: center;
+  border-radius: 6px;
+}
+
+.table-actions a:hover {
+  background: var(--navy);
+  color: #fff;
+}
+
+.payment-icon {
+  display: inline-block;
+  max-width: none;
+  flex: 0 0 auto;
+}
+
+.payment-modes {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  min-width: 0;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.payment-modes legend {
+  margin-bottom: 4px;
+  padding: 0;
+  color: var(--muted);
+  font-size: 16px;
+  font-weight: 500;
+}
+
+.payment-modes label {
+  display: inline-flex;
+  height: 46px;
+  align-items: center;
+  gap: 8px;
+  padding: 0 14px;
+  border: 1px solid var(--field);
+  border-radius: 6px;
+  background: #fff;
+  cursor: pointer;
+}
+
+.payment-modes label:has(:checked) {
+  border-color: var(--teal);
+  box-shadow: 0 0 0 2px var(--teal);
+}
+
+.payment-modes input,
+.items-table .payment-modes input {
+  width: 18px;
+  height: 18px;
+  accent-color: var(--teal);
+}
+
+.items-table .payment-modes {
+  justify-content: flex-end;
+  padding: 4px 12px;
+}
+
+.items-table .payment-modes legend {
+  float: left;
+  margin: 0 10px 0 0;
+}
+
+.items-table .payment-modes label {
+  height: 38px;
+}
+
+.phone-menu li {
+  display: grid;
+  line-height: 1.3;
+}
+
+.phone-menu li span {
+  color: var(--muted);
+  font-size: 16px;
+}
+
+.account-dialog {
+  width: min(620px, calc(100vw - 24px));
+  max-height: calc(100dvh - 24px);
+  padding: 22px;
+  border-radius: 10px;
+}
+
+.account-dialog.is-wide {
+  width: min(980px, calc(100vw - 24px));
+}
+
+.account-dialog h2 {
+  margin: 0 0 14px;
+  font-size: 23px;
+  font-weight: 700;
+  line-height: 1.3;
+}
+
+.account-dialog .items-table {
+  margin: 20px 0;
+}
+
+.dialog-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px 20px;
+}
+
+.dialog-grid .is-full {
+  grid-column: 1 / -1;
+}
+
+.dialog-balance {
+  margin: 0 0 14px;
+}
+
+.dialog-grid + .dialog-balance {
+  margin: 14px 0 0;
+}
+
+.dialog-balance strong {
+  color: var(--red);
+  font-size: 19px;
+}
+
 .empty-state,
 .page-loading {
   display: grid;
@@ -1010,52 +1560,78 @@ body > div > img[src^="data:image/gif"] {
   height: 100%;
 }
 
+/* Tall enough for the marks above and below Gujarati letters. */
 .bill-field {
   position: absolute;
   overflow: hidden;
-  height: 22px;
+  height: 34px;
+  font-size: 17px;
   font-weight: 600;
-  line-height: 22px;
+  line-height: 34px;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
 .bill-customer-name {
-  top: 256px;
-  left: 66px;
-  width: 480px;
+  top: 253.5px;
+  left: 68px;
+  width: 478px;
 }
 
-.bill-number {
-  top: 256px;
-  left: 632px;
+.bill-number,
+.bill-date,
+.bill-customer-phone {
+  left: 634px;
   width: 130px;
 }
 
-.bill-date {
-  top: 289px;
-  left: 622px;
-  width: 140px;
+.bill-number {
+  top: 253.5px;
+  color: #bf3617;
 }
 
-/* Two ruled lines: the first stops before "Date", the second is full width. */
+/* The two things looked for first. Long ones keep the normal size to fit. */
+.bill-customer-name:not(.is-long),
+.bill-number:not(.is-long) {
+  font-size: 22px;
+}
+
+.bill-date {
+  top: 287px;
+}
+
+.bill-customer-phone {
+  top: 318px;
+}
+
+/* A number with its country code still has to fit. */
+.bill-customer-phone.is-long {
+  font-size: 13px;
+}
+
+/* Two ruled lines, which stop before "Date" and "Mobile". */
 .bill-customer-address {
   position: absolute;
-  top: 283px;
+  top: 288.5px;
   left: 34px;
   overflow: hidden;
   width: 728px;
-  height: 60px;
+  height: 62.6px;
+  font-size: 17px;
   font-weight: 600;
-  line-height: 30px;
+  line-height: 31.3px;
   overflow-wrap: anywhere;
-  text-indent: 41px;
+  text-indent: 44px;
+}
+
+.bill-customer-address.is-long {
+  font-size: 14px;
 }
 
 .bill-address-spacer {
   float: right;
-  width: 218px;
-  height: 30px;
+  width: 216px;
+  height: 62.6px;
 }
 
 .bill-items {
@@ -1068,7 +1644,7 @@ body > div > img[src^="data:image/gif"] {
 .bill-item-row {
   display: grid;
   height: 26.17px;
-  grid-template-columns: 29.5px 364.2px 64px 106.1px 167.2px;
+  grid-template-columns: 29.5px 337.8px 90.4px 106.1px 167.2px;
   font-size: 14px;
   font-weight: 600;
   line-height: 26px;
@@ -1133,6 +1709,355 @@ body > div > img[src^="data:image/gif"] {
   height: 59px;
 }
 
+/* Receipts, statements and purchase bills: A4, on the frame of the bill. */
+.account-page {
+  position: relative;
+  overflow: hidden;
+  width: 794px;
+  height: 1123px;
+  background: #fff;
+  color: #0b0836;
+  font-family: var(--font-montserrat), var(--font-baloo-bhai), Arial, sans-serif;
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 20px;
+}
+
+.account-page p,
+.account-page dl,
+.account-page dd {
+  margin: 0;
+}
+
+/* White over the fields and the table of the bill, inside its frame. */
+.account-cover {
+  position: absolute;
+  top: 284px;
+  right: 11px;
+  bottom: 5px;
+  left: 23px;
+  background: #fff;
+}
+
+.account-cover.is-top {
+  top: 256px;
+  right: 72px;
+  bottom: auto;
+  height: 250px;
+  left: 7px;
+}
+
+/* The end of a line of the bill, beside the grey corner. */
+.account-cover.is-corner {
+  top: 276px;
+  right: 26px;
+  bottom: auto;
+  left: 700px;
+  height: 9px;
+}
+
+.account-body {
+  position: absolute;
+  top: 262px;
+  left: 42px;
+  width: 712px;
+}
+
+.account-title {
+  height: 42px;
+  margin: 0 0 14px;
+  border-bottom: 2px solid #1d1a55;
+  color: #bf3617;
+  font-size: 23px;
+  font-weight: 800;
+  line-height: 34px;
+  text-transform: uppercase;
+}
+
+.account-head {
+  display: flex;
+  height: 100px;
+  justify-content: space-between;
+  margin-bottom: 14px;
+}
+
+.account-label {
+  color: #5c5b7a;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 18px;
+}
+
+.account-party {
+  width: 420px;
+}
+
+.account-party strong {
+  display: block;
+  overflow: hidden;
+  font-size: 18px;
+  font-weight: 700;
+  line-height: 26px;
+  white-space: nowrap;
+}
+
+.account-party p:not(.account-label) {
+  overflow: hidden;
+  max-height: 36px;
+  line-height: 18px;
+}
+
+.account-details {
+  width: 236px;
+}
+
+.account-details div {
+  display: flex;
+  height: 29px;
+  align-items: center;
+  justify-content: space-between;
+  border-bottom: 1px solid #d9dbe4;
+}
+
+.account-details dt {
+  color: #5c5b7a;
+}
+
+.account-details dd {
+  font-weight: 700;
+}
+
+.receipt-amount {
+  display: flex;
+  height: 124px;
+  margin-top: 26px;
+  border: 1.5px solid #1d1a55;
+}
+
+.receipt-figure {
+  flex: 1;
+  padding: 25px 26px 0;
+  background: #1d1a55;
+  color: #fff;
+}
+
+.receipt-figure p {
+  font-size: 14px;
+}
+
+.receipt-figure strong {
+  display: block;
+  margin-top: 6px;
+  font-size: 36px;
+  font-weight: 800;
+  line-height: 46px;
+}
+
+.receipt-mode {
+  width: 200px;
+  padding: 25px 0 0 40px;
+  background: #fff;
+}
+
+.receipt-mode .payment-icon {
+  margin-top: 10px;
+}
+
+.receipt-words {
+  padding: 16px 0 24px;
+  font-size: 15px;
+  font-weight: 700;
+  line-height: 22px;
+}
+
+.receipt-words .account-label {
+  display: block;
+}
+
+.account-page .statement-summary {
+  display: flex;
+  height: 64px;
+  margin-bottom: 14px;
+  border: 1px solid #a3a2bd;
+}
+
+.statement-summary div {
+  flex: 1;
+  padding: 9px 16px 0;
+  border-left: 1px solid #a3a2bd;
+}
+
+.statement-summary div:first-child {
+  border-left: 0;
+}
+
+.statement-summary dt {
+  color: #5c5b7a;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 18px;
+}
+
+.statement-summary dd {
+  font-size: 18px;
+  font-weight: 700;
+  line-height: 26px;
+}
+
+.statement-summary .is-balance dd {
+  color: #bf3617;
+}
+
+.account-lines {
+  width: 712px;
+  border-bottom: 1.5px solid #1d1a55;
+  border-collapse: collapse;
+  table-layout: fixed;
+}
+
+.account-lines th {
+  height: 32px;
+  padding: 0 12px;
+  background: #bf3617;
+  color: #fff;
+  font-size: 13px;
+  font-weight: 700;
+  text-align: left;
+}
+
+.account-lines td {
+  overflow: hidden;
+  height: 28px;
+  padding: 0 12px;
+  border-bottom: 1px solid #d9dbe4;
+  line-height: 26px;
+  white-space: nowrap;
+}
+
+.account-lines tfoot td {
+  height: 32px;
+  border-top: 1.5px solid #1d1a55;
+  font-weight: 700;
+}
+
+.account-lines tfoot .is-balance td {
+  height: 40px;
+  background: #1d1a55;
+  color: #fff;
+  font-size: 17px;
+  line-height: 36px;
+}
+
+.is-statement th:nth-child(1),
+.is-statement th:nth-child(2) {
+  width: 120px;
+}
+
+.is-purchase th:nth-child(1) {
+  width: 52px;
+}
+
+.is-purchase th:nth-child(3),
+.is-purchase th:nth-child(4) {
+  width: 108px;
+}
+
+.is-purchase th:nth-child(5) {
+  width: 184px;
+}
+
+.is-summary th,
+.is-summary td {
+  height: 38px;
+  font-size: 14px;
+}
+
+.is-statement th:nth-child(n + 3),
+.is-statement tbody td:nth-child(n + 3),
+.is-purchase th:nth-child(n + 3),
+.is-purchase tbody td:nth-child(n + 3),
+.is-summary th:nth-child(2),
+.is-summary tbody td:nth-child(2),
+.account-lines tfoot td:not(:first-child) {
+  text-align: right;
+}
+
+/* The running balance is what the reader looks for. */
+.is-statement tbody td:nth-child(5) {
+  font-weight: 700;
+}
+
+.account-mode-amount {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.account-closing {
+  position: absolute;
+  bottom: 34px;
+  left: 42px;
+  display: flex;
+  width: 712px;
+  height: 116px;
+  align-items: flex-end;
+  justify-content: space-between;
+}
+
+.account-closing-left {
+  display: flex;
+  width: 400px;
+  height: 116px;
+  flex-direction: column;
+  justify-content: space-between;
+}
+
+.account-note {
+  overflow: hidden;
+  max-height: 60px;
+}
+
+.account-sign {
+  width: 220px;
+  text-align: center;
+}
+
+.account-sign p:first-child {
+  font-size: 12.5px;
+  font-weight: 700;
+}
+
+.account-sign > div {
+  height: 66px;
+  padding-top: 4px;
+}
+
+.account-sign img {
+  width: 108px;
+  height: 60px;
+  margin: 0 auto;
+}
+
+.account-sign-line {
+  width: 220px;
+  padding-top: 5px;
+  border-top: 1px solid #1d1a55;
+  color: #5c5b7a;
+  font-size: 12px;
+  font-weight: 600;
+  text-align: center;
+}
+
+.account-page-number {
+  position: absolute;
+  bottom: 14px;
+  left: 42px;
+  width: 712px;
+  color: #5c5b7a;
+  font-size: 11px;
+  text-align: center;
+}
+
 .estimate-image-page {
   width: 794px;
   height: 1123px;
@@ -1170,7 +2095,7 @@ body > div > img[src^="data:image/gif"] {
 .photo-group-page {
   display: grid;
   grid-template-rows: repeat(3, minmax(0, 1fr));
-  gap: 24px;
+  gap: 18px;
   padding: 36px 32px;
 }
 
@@ -1179,6 +2104,8 @@ body > div > img[src^="data:image/gif"] {
   min-height: 0;
   align-items: center;
   gap: 28px;
+  padding-bottom: 18px;
+  border-bottom: 1.5px solid #1d1a55;
 }
 
 .photo-group-images {
@@ -1191,13 +2118,28 @@ body > div > img[src^="data:image/gif"] {
 .photo-group-note {
   min-width: 0;
   flex: 1;
+  align-self: stretch;
+  margin: 0;
+  padding: 12px 16px;
+  border: 1.5px solid #1d1a55;
+  border-radius: 6px;
   color: #000;
   font-family: Arial, Helvetica, sans-serif;
   font-weight: 600;
-  line-height: 1.4;
+  line-height: 1.5;
+  list-style: none;
+}
+
+/* The bullet is real text: the PDF does not draw list markers reliably. */
+.photo-group-note li {
+  display: flex;
+  gap: 0.5em;
+}
+
+.photo-group-note li span:last-child {
+  min-width: 0;
+  flex: 1;
   overflow-wrap: anywhere;
-  text-align: center;
-  white-space: pre-wrap;
 }
 
 .pdf-render-container {
@@ -1213,7 +2155,24 @@ body > div > img[src^="data:image/gif"] {
   display: none;
 }
 
-@media (max-width: 1080px) {
+/* Just enough room for the table: tighter cells and shorter addresses. */
+@container (max-width: 1140px) {
+  .estimate-list-table th,
+  .estimate-list-table td {
+    padding-right: 10px;
+    padding-left: 10px;
+  }
+
+  .list-customer span {
+    max-width: 220px;
+  }
+}
+
+@container (max-width: 1000px) {
+  .list-customer span {
+    max-width: 340px;
+  }
+
   .estimate-list-table,
   .estimate-list-table tbody {
     display: block;
@@ -1227,7 +2186,7 @@ body > div > img[src^="data:image/gif"] {
   .estimate-list-table tr {
     display: grid;
     padding: 14px 28px 8px;
-    border-top: 1px solid var(--rule);
+    border-top: 1px solid var(--line);
     grid-template-areas: "customer total" "number date" "actions actions";
     grid-template-columns: minmax(0, 1fr) auto;
     gap: 2px 16px;
@@ -1276,6 +2235,20 @@ body > div > img[src^="data:image/gif"] {
   }
 }
 
+/* Phones: "Final bill" gets its own line, the icons share the next one. */
+@container (max-width: 460px) {
+  .table-actions {
+    margin-right: -12px;
+  }
+
+  .table-actions button.make-final {
+    width: 100%;
+    justify-content: center;
+    margin: 8px 12px 4px;
+    border: 1px solid var(--red);
+  }
+}
+
 @media (max-width: 820px) {
   .login-panel {
     align-content: center;
@@ -1306,41 +2279,18 @@ body > div > img[src^="data:image/gif"] {
     height: 62px;
   }
 
-  .letterhead-inner,
-  .menu-band-inner,
-  .admin-content {
-    padding-right: 16px;
-    padding-left: 16px;
+  .topbar {
+    height: 60px;
+    gap: 8px;
+    padding: 0 16px 0 8px;
   }
 
-  .letterhead-inner {
-    height: 92px;
-    gap: 12px;
-  }
-
-  .letterhead-logo {
-    width: 80px;
-  }
-
-  .letterhead-name {
-    width: 168px;
-  }
-
-  .letterhead-wave {
-    width: 46%;
-    height: 25px;
-  }
-
-  .letterhead-user {
-    margin-top: 4px;
-  }
-
-  .letterhead-user span {
-    display: none;
+  .topbar-name {
+    height: 28px;
   }
 
   .admin-content {
-    padding-top: 20px;
+    padding: 18px 16px 40px;
   }
 
   .page-heading {
@@ -1521,9 +2471,13 @@ body > div > img[src^="data:image/gif"] {
 }
 
 @media (max-width: 520px) {
-  .menu-band a {
-    padding: 8px 12px 9px;
-    white-space: nowrap;
+  .topbar-email {
+    display: none;
+  }
+
+  .admin-content {
+    padding-right: 12px;
+    padding-left: 12px;
   }
 
   .heading-actions {
@@ -1538,6 +2492,10 @@ body > div > img[src^="data:image/gif"] {
     font-size: 15px;
     gap: 5px;
     white-space: nowrap;
+  }
+
+  .heading-actions .button.primary {
+    grid-column: 1 / -1;
   }
 
   .section-heading {
@@ -1587,7 +2545,98 @@ body > div > img[src^="data:image/gif"] {
   }
 }
 
+/* Accounts become cards when the columns no longer fit. */
+@container (max-width: 1000px) {
+  .account-table,
+  .account-table tbody {
+    display: block;
+  }
+
+  .account-table thead {
+    display: none;
+  }
+
+  .account-table tr {
+    display: grid;
+    padding: 14px 28px 10px;
+    border-top: 1px solid var(--line);
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 6px 16px;
+  }
+
+  .account-table td,
+  .account-table td:first-child,
+  .account-table td:last-child {
+    padding: 0;
+    border: 0;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+
+  .account-table .is-amount {
+    text-align: left;
+  }
+
+  .account-table td[data-label]::before {
+    display: block;
+    color: var(--muted);
+    content: attr(data-label);
+    font-size: 15px;
+    font-weight: 500;
+    line-height: 1.2;
+  }
+
+  .account-table .is-main,
+  .account-table .is-actions {
+    grid-column: 1 / -1;
+  }
+
+  .account-table .is-main {
+    order: -1;
+  }
+
+  .account-table .table-actions,
+  .account-table .account-credit {
+    flex-wrap: wrap;
+    justify-content: flex-start;
+  }
+}
+
+@container (max-width: 520px) {
+  .account-totals {
+    padding-right: 16px;
+    padding-left: 16px;
+    gap: 10px;
+  }
+
+  .account-totals dd {
+    font-size: 18px;
+  }
+
+  .account-table tr {
+    padding-right: 16px;
+    padding-left: 16px;
+  }
+}
+
+@media (max-width: 520px) {
+  .dialog-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .account-dialog {
+    padding: 16px;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
+  .admin-shell,
+  .sidebar,
+  .is-drawer-open .sidebar,
+  .sidebar-backdrop {
+    transition: none;
+  }
+
   .items-table tbody tr {
     animation: none;
   }
@@ -1622,14 +2671,18 @@ body > div > img[src^="data:image/gif"] {
   }
 
   /* Hidden screen content must not take space, or it adds blank pages. */
-  .letterhead,
-  .menu-band,
+  .sidebar,
+  .sidebar-backdrop,
+  .topbar,
   .estimate-page > :not(.print-only) {
     display: none;
   }
 
-  .admin-shell {
+  .admin-shell,
+  .admin-shell.is-collapsed {
     min-height: 0;
+    padding: 0;
+    transition: none;
   }
 
   .admin-content {
@@ -1645,18 +2698,22 @@ body > div > img[src^="data:image/gif"] {
   }
 
   .print-only .bill-template,
+  .print-only .account-page,
   .print-only .estimate-image-page {
     width: 210mm !important;
     height: 297mm !important;
-    /* Printers cannot print up to the paper edge, so each page is shrunk to
-       leave a white margin of 7mm at the sides and 10mm above and below.
-       Matches PAGE_SCALE in src/lib/pdf.js. */
-    transform: scale(0.9333);
+    /* The shop printer puts everything about 6mm too far left on the paper, so
+       the page is moved right by that much. It is shrunk to 90% so the right
+       edge stays 4.5mm inside the sheet, where printers can still print.
+       If the printer is changed or realigned, set --print-shift to 0mm. */
+    --print-shift: 6mm;
+    transform: translateX(var(--print-shift)) scale(0.9);
     page-break-after: always;
     break-after: page;
   }
 
   .print-only .bill-template:last-child,
+  .print-only .account-page:last-child,
   .print-only .estimate-image-page:last-child {
     page-break-after: auto;
     break-after: auto;

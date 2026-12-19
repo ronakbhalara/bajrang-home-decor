@@ -78,7 +78,7 @@ export default function EstimateRoute({ estimateId, view, finalBill }) {
         estimateId || "new",
         mode,
         finalBill,
-        estimate?.updatedAt?.toMillis?.(),
+        estimate?.updatedAt,
       ].join("-")}
       initialEstimate={estimate}
       mode={mode}

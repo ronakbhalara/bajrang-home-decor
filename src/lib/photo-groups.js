@@ -1,5 +1,5 @@
 // Photos saved before there were groups belong to this one.
-const FIRST_GROUP_ID = "first";
+export const FIRST_GROUP_ID = "first";
 
 export const getPhotoGroups = (estimate) =>
   estimate?.photoGroups?.length

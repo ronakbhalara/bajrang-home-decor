@@ -1,10 +1,6 @@
-import { getSessionFromRequest } from "@/lib/session.mjs";
+import { withAdmin } from "@/lib/server/auth";
 
-export async function GET(request) {
-  if (!getSessionFromRequest(request)) {
-    return Response.json({ error: "Unauthorized." }, { status: 401 });
-  }
-
+export const GET = withAdmin(async (request) => {
   const word = new URL(request.url).searchParams.get("word") || "";
   if (!/^[A-Za-z]{1,40}$/.test(word)) {
     return Response.json({ error: "A single word is required." }, { status: 400 });
@@ -31,4 +27,4 @@ export async function GET(request) {
       { status: 502 },
     );
   }
-}
+});
