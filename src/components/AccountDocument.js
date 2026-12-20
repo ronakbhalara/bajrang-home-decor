@@ -224,7 +224,7 @@ function Statement({ content }) {
           {rows.map((row) => (
             <tr key={row.id}>
               <td>{formatDate(row.date)}</td>
-              <td>{row.billNumber || "—"}</td>
+              <td>{row.billNumber || "Payment"}</td>
               <td>{row.debit ? formatAmount(row.debit) : ""}</td>
               <td>
                 {row.credit ? (
@@ -261,7 +261,6 @@ function Statement({ content }) {
 
 function Purchase({ content }) {
   const pages = paginate(content.items);
-  const due = content.total - content.paidAmount;
 
   return pages.map((items, pageIndex) => {
     const start = pages
@@ -304,26 +303,9 @@ function Purchase({ content }) {
           </tbody>
           {pageIndex === pages.length - 1 ? (
             <tfoot>
-              <tr>
-                <td colSpan={4}>Total</td>
-                <td>{formatAmount(content.total)}</td>
-              </tr>
-              {content.paidAmount ? (
-                <tr>
-                  <td colSpan={4}>Paid with purchase</td>
-                  <td>
-                    <div className="account-mode-amount">
-                      <span>
-                        <PaymentIcon mode={content.paidMode} />
-                      </span>
-                      <span>{formatAmount(content.paidAmount)}</span>
-                    </div>
-                  </td>
-                </tr>
-              ) : null}
               <tr className="is-balance">
-                <td colSpan={4}>Debit on this purchase</td>
-                <td>{rupees(due)}/-</td>
+                <td colSpan={4}>Total</td>
+                <td>{rupees(content.total)}/-</td>
               </tr>
             </tfoot>
           ) : null}

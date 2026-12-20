@@ -7,11 +7,30 @@ import EstimateDocument from "@/components/EstimateDocument";
 import { toWhatsAppNumber } from "@/lib/phone";
 
 // Printers cannot print up to the paper edge, so each page is shrunk to leave a
-// white margin. The print styles in globals.css use their own size and position,
-// set for the shop printer.
+// white margin.
 const PAGE_WIDTH = 210;
 const PAGE_HEIGHT = 297;
 const PAGE_SCALE = 0.9333;
+
+const getCenteredBox = () => ({
+  x: (PAGE_WIDTH * (1 - PAGE_SCALE)) / 2,
+  y: (PAGE_HEIGHT * (1 - PAGE_SCALE)) / 2,
+  width: PAGE_WIDTH * PAGE_SCALE,
+  height: PAGE_HEIGHT * PAGE_SCALE,
+});
+
+// On paper the left side stays free for file holes. Keep these numbers the same
+// as in the print styles in globals.css, where they are explained.
+const getPrintBox = (page) => {
+  const scaleX = 0.874;
+  const scaleY = page.matches(".estimate-image-page") ? scaleX : 0.92;
+  return {
+    x: 22,
+    y: (PAGE_HEIGHT * (1 - scaleY)) / 2,
+    width: PAGE_WIDTH * scaleX,
+    height: PAGE_HEIGHT * scaleY,
+  };
+};
 
 // Large libraries, loaded separately so they do not slow down the pages.
 export const loadPdfTools = async () => {
@@ -57,7 +76,7 @@ const loadImageDataUrl = async (url) => {
 
 const toFileName = (name) => `${name.replace(/[^a-zA-Z0-9_.-]/g, "-")}.pdf`;
 
-async function renderPdf(element) {
+async function renderPdf(element, { forPrint = false } = {}) {
   const { html2canvas, jsPDF } = await loadPdfTools();
 
   const container = document.createElement("div");
@@ -101,13 +120,14 @@ async function renderPdf(element) {
         pdf.addPage("a4", "portrait");
       }
 
+      const box = forPrint ? getPrintBox(pages[index]) : getCenteredBox();
       pdf.addImage(
         canvas.toDataURL("image/jpeg", 0.94),
         "JPEG",
-        (PAGE_WIDTH * (1 - PAGE_SCALE)) / 2,
-        (PAGE_HEIGHT * (1 - PAGE_SCALE)) / 2,
-        PAGE_WIDTH * PAGE_SCALE,
-        PAGE_HEIGHT * PAGE_SCALE,
+        box.x,
+        box.y,
+        box.width,
+        box.height,
         undefined,
         "FAST",
       );
@@ -120,7 +140,7 @@ async function renderPdf(element) {
   }
 }
 
-const downloadBlob = (blob, fileName) => {
+export const downloadBlob = (blob, fileName) => {
   const url = URL.createObjectURL(blob);
   const anchor = document.createElement("a");
   anchor.href = url;
@@ -132,7 +152,7 @@ const downloadBlob = (blob, fileName) => {
   setTimeout(() => URL.revokeObjectURL(url), 60000);
 };
 
-async function createEstimatePdf(estimate) {
+export async function createEstimatePdf(estimate, options) {
   const [preparedImages] = await Promise.all([
     Promise.all(
       (estimate.images || []).map((image) => loadImageDataUrl(image.imageUrl)),
@@ -146,6 +166,7 @@ async function createEstimatePdf(estimate) {
         preparedImages={preparedImages}
         isPdf
       />,
+      options,
     ),
     fileName: toFileName(
       `${estimate.isFinalBill ? "Final-Bill" : "Estimate"}-${estimate.estimateNumber || estimate.id || "Bill"}`,
@@ -153,18 +174,24 @@ async function createEstimatePdf(estimate) {
   };
 }
 
-const createAccountPdf = async (content) => ({
-  blob: await renderPdf(<AccountDocument content={content} isPdf />),
+export const createAccountPdf = async (content, options) => ({
+  blob: await renderPdf(<AccountDocument content={content} isPdf />, options),
   fileName: toFileName(content.fileName),
 });
 
+// Downloaded PDFs are often printed for the file, so they have the same free
+// left side as a print. Only PDFs shared with customers are centered.
 export async function downloadEstimatePdf(estimate) {
-  const { blob, fileName } = await createEstimatePdf(estimate);
+  const { blob, fileName } = await createEstimatePdf(estimate, {
+    forPrint: true,
+  });
   downloadBlob(blob, fileName);
 }
 
 export async function downloadAccountPdf(content) {
-  const { blob, fileName } = await createAccountPdf(content);
+  const { blob, fileName } = await createAccountPdf(content, {
+    forPrint: true,
+  });
   downloadBlob(blob, fileName);
 }
 

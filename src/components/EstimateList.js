@@ -25,6 +25,7 @@ import {
   waitForImages,
 } from "@/lib/pdf";
 import { toWhatsAppNumber } from "@/lib/phone";
+import { printEstimate as printEstimatePages } from "@/lib/print";
 import { shareOnWhatsApp } from "@/lib/share";
 import { deleteEstimateImage } from "@/lib/storage";
 
@@ -158,7 +159,9 @@ export default function EstimateList({ finalBills = false }) {
   };
 
   const handlePrint = (estimate) => {
-    setPrintEstimate({ ...estimate, nonce: Date.now() });
+    printEstimatePages(estimate, () =>
+      setPrintEstimate({ ...estimate, nonce: Date.now() }),
+    );
   };
 
   return (

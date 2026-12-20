@@ -97,30 +97,37 @@ export const isHeading = (item) => item.type === "heading";
 export const getVisibleItems = (items, isFinalBill) =>
   isFinalBill ? items.filter((item) => !isHeading(item)) : items;
 
-// Splits the flat list at its headings (rooms). Items before the first
-// heading form a group without one.
+// Splits the flat list at its headings (rooms). Single items, which are in no
+// room, form groups without a heading: those before the first room, and those
+// after a heading marked as single, which only ends the room above it.
 export const groupItems = (items) => {
   const groups = [];
   items.forEach((item) => {
-    if (isHeading(item)) {
-      groups.push({ heading: item, items: [] });
-    } else {
-      if (!groups.length) groups.push({ heading: null, items: [] });
-      groups.at(-1).items.push(item);
+    if (isHeading(item) && !item.isSingle) {
+      groups.push({ id: item.id, heading: item, items: [] });
+      return;
     }
+    if (!groups.length || (item.isSingle && groups.at(-1).heading)) {
+      groups.push({ id: item.id, heading: null, items: [] });
+    }
+    if (!isHeading(item)) groups.at(-1).items.push(item);
   });
-  return groups.map((group) => ({
-    ...group,
-    total: calculateGrandTotal(group.items),
-  }));
+
+  // Each room is numbered from 1. Single items share one series.
+  let singleCount = 0;
+  return groups.map((group) => {
+    const firstNumber = group.heading ? 1 : singleCount + 1;
+    if (!group.heading) singleCount += group.items.length;
+    return { ...group, firstNumber, total: calculateGrandTotal(group.items) };
+  });
 };
 
 // The printed lines: each room has its name above and its total below.
 export const getBillRows = (items) =>
-  groupItems(items).flatMap(({ heading, items: groupedItems, total }) => {
+  groupItems(items).flatMap(({ heading, items: groupedItems, firstNumber, total }) => {
     const rows = groupedItems.map((item, index) => ({
       type: "item",
-      number: index + 1,
+      number: firstNumber + index,
       item,
     }));
     return heading
@@ -136,6 +143,12 @@ export const createHeading = () => ({
   id: crypto.randomUUID(),
   type: "heading",
   description: "",
+});
+
+// Ends the room above it, so that the items below it are in no room.
+export const createSingleHeading = () => ({
+  ...createHeading(),
+  isSingle: true,
 });
 
 export const createEmptyItem = () => ({

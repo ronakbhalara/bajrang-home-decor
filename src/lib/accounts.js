@@ -71,11 +71,12 @@ const getPurchaseEntries = (purchase) => {
     phone: purchase.phone || "",
     address: purchase.address || "",
   };
-  const shared = { party, date: purchase.date, billNumber };
+  const shared = { party, date: purchase.date };
   const paid = toAmount(purchase.paidAmount);
   return [
     {
       ...shared,
+      billNumber,
       id: purchase.id,
       kind: "bill",
       label: "Purchase",
@@ -111,8 +112,12 @@ const getPaymentEntry = (side, payment, billNumbers) => ({
     address: payment.address || "",
   },
   date: payment.date,
-  // The number on the bill may have been changed since the payment.
-  billNumber: billNumbers.get(payment.billId) || payment.billNumber || "",
+  // Money paid to a supplier is for the whole account, not for one purchase.
+  // The number on a customer's bill may have been changed since the payment.
+  billNumber:
+    side === "customer"
+      ? billNumbers.get(payment.billId) || payment.billNumber || ""
+      : "",
   debit: 0,
   credit: toAmount(payment.amount),
   mode: payment.mode,
@@ -210,7 +215,7 @@ export function getCustomerOptions(estimates) {
 export const getAccountOptions = (accounts) =>
   accounts
     .filter(({ party }) => party.phone)
-    .map(({ key, party }) => ({ key, ...party }));
+    .map(({ key, party, balance }) => ({ key, ...party, balance }));
 
 export const matchPhoneOptions = (options, typed) => {
   const digits = String(typed).replace(/^\s*(\+\s*91|0)/, "").replace(/\D/g, "");

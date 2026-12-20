@@ -2,14 +2,14 @@
 
 /* eslint-disable @next/next/no-img-element */
 import BillTemplate, { ROW_COUNT } from "@/components/BillTemplate";
-import PhotoGroupPages from "@/components/PhotoGroupPages";
+import PhotoPages from "@/components/PhotoPages";
 import {
   calculatePayable,
   getBillRows,
   getBillSummary,
   getVisibleItems,
 } from "@/lib/format";
-import { getPhotoGroups, groupPhotos } from "@/lib/photo-groups";
+import { groupPhotos, splitPhotoGroups } from "@/lib/photo-groups";
 
 // The last page also needs room for the summary lines.
 function paginateRows(rows, summaryLength) {
@@ -66,11 +66,7 @@ export default function EstimateDocument({
     preparedImages ? { ...image, imageUrl: preparedImages[index] } : image,
   );
   const imageLayout = getImageGridLayout(images.length);
-  const photoGroups = groupPhotos(getPhotoGroups(estimate), images);
-  // Photos of a single group without a note fill the whole page.
-  const hasPhotoGroups =
-    estimate.isFinalBill &&
-    (photoGroups.length > 1 || Boolean(photoGroups[0]?.note.trim()));
+  const split = splitPhotoGroups({ ...estimate, images });
 
   return (
     <div className={isPdf ? "pdf-document" : "print-document"}>
@@ -90,9 +86,11 @@ export default function EstimateDocument({
         />
       ))}
 
-      {hasPhotoGroups ? <PhotoGroupPages groups={photoGroups} /> : null}
+      {estimate.isFinalBill ? (
+        <PhotoPages photos={groupPhotos(split.photoGroups, split.images)} />
+      ) : null}
 
-      {images.length && !hasPhotoGroups ? (
+      {images.length && !estimate.isFinalBill ? (
         <section
           className="estimate-image-page"
           data-pdf-page={isPdf ? "image" : undefined}

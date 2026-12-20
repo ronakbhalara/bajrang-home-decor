@@ -17,6 +17,7 @@ import {
   serializeQuantity,
   toAmount,
 } from "@/lib/format";
+import { getPhoneKey } from "@/lib/accounts";
 import { toWhatsAppNumber } from "@/lib/phone";
 
 function Dialog({ title, wide = false, saving, onClose, onSubmit, children }) {
@@ -122,9 +123,11 @@ export function PaymentDialog({ side, account, record, onClose, onSaved }) {
   const [amount, setAmount] = useState(record?.amount || "");
   const [date, setDate] = useState(record?.date || getToday());
   const [mode, setMode] = useState(record?.mode || "");
-  // The newest bill is the likely one for a new payment.
+  // A supplier is paid for the whole account, so there is no bill to choose. For
+  // a customer the newest bill is the likely one for a new payment.
+  const hasBillChoice = side === "customer";
   const [billId, setBillId] = useState(
-    record ? record.billId || "" : bills.at(-1)?.id || "",
+    record ? record.billId || "" : (hasBillChoice && bills.at(-1)?.id) || "",
   );
   const [note, setNote] = useState(record?.note || "");
   const [saving, setSaving] = useState(false);
@@ -210,24 +213,27 @@ export function PaymentDialog({ side, account, record, onClose, onSaved }) {
           />
         </div>
         <PaymentModeField value={mode} onChange={setMode} name="paymentMode" />
-        <div className="field">
-          <label htmlFor="paymentBill">For bill no.</label>
-          <select
-            id="paymentBill"
-            value={billId}
-            onChange={(event) => setBillId(event.target.value)}
-          >
-            <option value="">No bill no.</option>
-            {record?.billId && !bills.some(({ id }) => id === record.billId) ? (
-              <option value={record.billId}>{record.billNumber}</option>
-            ) : null}
-            {[...bills].reverse().map((bill) => (
-              <option key={bill.id} value={bill.id}>
-                {bill.billNumber} ({formatCurrency(bill.debit)})
-              </option>
-            ))}
-          </select>
-        </div>
+        {hasBillChoice ? (
+          <div className="field">
+            <label htmlFor="paymentBill">For bill no.</label>
+            <select
+              id="paymentBill"
+              value={billId}
+              onChange={(event) => setBillId(event.target.value)}
+            >
+              <option value="">No bill no.</option>
+              {record?.billId &&
+              !bills.some(({ id }) => id === record.billId) ? (
+                <option value={record.billId}>{record.billNumber}</option>
+              ) : null}
+              {[...bills].reverse().map((bill) => (
+                <option key={bill.id} value={bill.id}>
+                  {bill.billNumber} ({formatCurrency(bill.debit)})
+                </option>
+              ))}
+            </select>
+          </div>
+        ) : null}
         <div className="field is-full">
           <label htmlFor="paymentNote">Note (optional)</label>
           <GujaratiInput id="paymentNote" value={note} onChange={setNote} />
@@ -258,6 +264,18 @@ export function PurchaseDialog({ account, record, options, onClose, onSaved }) {
   const [saving, setSaving] = useState(false);
   const total = calculateGrandTotal(items);
   const paid = toAmount(paidAmount);
+  // What is paid now comes off everything owed to this supplier, so the balance
+  // before this purchase counts too.
+  const partyKey = getPhoneKey(party.phone);
+  const savedBalance =
+    (partyKey && options.find(({ key }) => key === partyKey)?.balance) || 0;
+  const ownBalance =
+    record && getPhoneKey(record.phone) === partyKey
+      ? record.total - (record.paidAmount || 0)
+      : 0;
+  const previousBalance = toAmount(savedBalance - ownBalance);
+  const due = toAmount(previousBalance + total);
+  const balance = toAmount(due - paid);
 
   const updateItem = (id, field, value) =>
     setItems((current) =>
@@ -280,11 +298,19 @@ export function PurchaseDialog({ account, record, options, onClose, onSaved }) {
       (!date && "Date is required.") ||
       ((!filled.length || hasInvalidItem) &&
         "Every item needs a description, a quantity such as 2 or 2 mt, and a valid rate.") ||
-      ((paid < 0 || paid > total) &&
-        "The paid amount cannot be more than the total.") ||
+      (paid < 0 && "The paid amount cannot be negative.") ||
       (paid > 0 && !paidMode && "Choose Cash or Google Pay.");
     if (error) {
       toast.error(error);
+      return;
+    }
+    if (
+      paid > 0 &&
+      balance < 0 &&
+      !window.confirm(
+        `The total debit is only ${formatCurrency(Math.max(due, 0))}. Save ${formatCurrency(paid)} as paid anyway?`,
+      )
+    ) {
       return;
     }
 
@@ -468,10 +494,24 @@ export function PurchaseDialog({ account, record, options, onClose, onSaved }) {
           <GujaratiInput id="purchaseNote" value={note} onChange={setNote} />
         </div>
       </div>
-      <p className="dialog-balance">
-        Debit on this purchase:{" "}
-        <strong>{formatCurrency(Math.max(total - paid, 0))}</strong>
-      </p>
+      <dl className="purchase-balance">
+        <div>
+          <dt>{previousBalance < 0 ? "Earlier credit" : "Earlier debit"}</dt>
+          <dd>{formatCurrency(Math.abs(previousBalance))}</dd>
+        </div>
+        <div>
+          <dt>This purchase</dt>
+          <dd>{formatCurrency(total)}</dd>
+        </div>
+        <div>
+          <dt>Paid now</dt>
+          <dd>{formatCurrency(paid)}</dd>
+        </div>
+        <div className="is-balance">
+          <dt>{balance < 0 ? "Total credit" : "Total debit"}</dt>
+          <dd>{formatCurrency(Math.abs(balance))}</dd>
+        </div>
+      </dl>
     </Dialog>
   );
 }

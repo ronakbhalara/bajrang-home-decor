@@ -26,8 +26,9 @@ import {
   buildAccounts,
   getAccountOptions,
 } from "@/lib/accounts";
-import { formatCurrency, formatDate, getToday } from "@/lib/format";
+import { formatCurrency, formatDate, getToday, toAmount } from "@/lib/format";
 import { downloadAccountPdf, waitForImages } from "@/lib/pdf";
+import { printAccount } from "@/lib/print";
 import { shareAccountOnWhatsApp } from "@/lib/share";
 
 const PATHS = {
@@ -46,8 +47,6 @@ const getRowContent = (account, row) =>
         date: row.date,
         items: row.record.items || [],
         total: row.debit,
-        paidAmount: row.record.paidAmount || 0,
-        paidMode: row.record.paidMode,
         note: row.record.note,
       }
     : {
@@ -81,22 +80,34 @@ const downloadContent = async (content) => {
   }
 };
 
-function Totals({ billed, paid, balance }) {
+const getBalanceHint = (side, balance) => {
+  const isCustomer = side === "customer";
+  if (!balance) return "Nothing left to pay";
+  if (balance < 0) return isCustomer ? "Customer paid extra" : "You paid extra";
+  return isCustomer ? "Still to receive" : "Still to pay";
+};
+
+// The full total, in cards of its own above the list it belongs to.
+function Totals({ side, title, billed, paid, balance }) {
   return (
-    <dl className="account-totals">
-      <div>
-        <dt>Total amount</dt>
-        <dd>{formatCurrency(billed)}</dd>
-      </div>
-      <div>
-        <dt>Credit</dt>
-        <dd>{formatCurrency(paid)}</dd>
-      </div>
-      <div className="is-balance">
-        <dt>{balance < 0 ? "Credit balance" : "Debit balance"}</dt>
-        <dd>{formatCurrency(Math.abs(balance))}</dd>
-      </div>
-    </dl>
+    <section className="account-totals" aria-label={title}>
+      <h2>{title}</h2>
+      <dl>
+        <div>
+          <dt>Total amount</dt>
+          <dd>{formatCurrency(billed)}</dd>
+        </div>
+        <div className="is-credit">
+          <dt>Credit</dt>
+          <dd>{formatCurrency(paid)}</dd>
+        </div>
+        <div className={`is-balance${balance > 0 ? "" : " is-clear"}`}>
+          <dt>{balance < 0 ? "Credit balance" : "Debit balance"}</dt>
+          <dd>{formatCurrency(Math.abs(balance))}</dd>
+          <dd className="account-totals-hint">{getBalanceHint(side, balance)}</dd>
+        </div>
+      </dl>
+    </section>
   );
 }
 
@@ -119,29 +130,36 @@ function AccountList({ side, accounts, search, onSearch }) {
         key.includes(query.replace(/\D/g, ""))),
   );
   const sum = (field) =>
-    filtered.reduce((total, account) => total + account[field], 0);
+    toAmount(filtered.reduce((total, account) => total + account[field], 0));
   const noun = side === "customer" ? "customer" : "supplier";
+  const countLabel = `${filtered.length} ${noun}${filtered.length === 1 ? "" : "s"}`;
 
   return (
-    <section className="list-sheet">
-      <div className="list-filters">
-        <div className="search-field">
-          <Search size={18} />
-          <input
-            value={search}
-            onChange={(event) => onSearch(event.target.value)}
-            placeholder={`Search by name, mobile no. or ${side === "customer" ? "address" : "shop name"}`}
-            aria-label={`Search ${noun}s`}
-          />
-        </div>
-      </div>
+    <>
       {filtered.length ? (
-        <>
-          <Totals
-            billed={sum("billed")}
-            paid={sum("paid")}
-            balance={sum("balance")}
-          />
+        <Totals
+          side={side}
+          title={
+            query ? `Total of ${countLabel} found` : `Full total of ${countLabel}`
+          }
+          billed={sum("billed")}
+          paid={sum("paid")}
+          balance={sum("balance")}
+        />
+      ) : null}
+      <section className="list-sheet">
+        <div className="list-filters">
+          <div className="search-field">
+            <Search size={18} />
+            <input
+              value={search}
+              onChange={(event) => onSearch(event.target.value)}
+              placeholder={`Search by name, mobile no. or ${side === "customer" ? "address" : "shop name"}`}
+              aria-label={`Search ${noun}s`}
+            />
+          </div>
+        </div>
+        {filtered.length ? (
           <table className="account-table">
             <thead>
               <tr>
@@ -180,22 +198,22 @@ function AccountList({ side, accounts, search, onSearch }) {
               ))}
             </tbody>
           </table>
-        </>
-      ) : (
-        <div className="empty-state">
-          <h2>
-            {accounts.length ? `No matching ${noun}s` : `No ${noun}s yet`}
-          </h2>
-          <p>
-            {accounts.length
-              ? "Change the search."
-              : side === "customer"
-                ? "Save a final bill and the customer will show up here."
-                : "Add a purchase and the supplier will show up here."}
-          </p>
-        </div>
-      )}
-    </section>
+        ) : (
+          <div className="empty-state">
+            <h2>
+              {accounts.length ? `No matching ${noun}s` : `No ${noun}s yet`}
+            </h2>
+            <p>
+              {accounts.length
+                ? "Change the search."
+                : side === "customer"
+                  ? "Save a final bill and the customer will show up here."
+                  : "Add a purchase and the supplier will show up here."}
+            </p>
+          </div>
+        )}
+      </section>
+    </>
   );
 }
 
@@ -213,7 +231,7 @@ function AccountStatement({ account, onPrint, onEdit, onDelete }) {
       <tr key={row.id}>
         <td data-label="Date">{formatDate(row.date)}</td>
         <td className="account-bill-number" data-label="Bill no.">
-          {row.billNumber || "—"}
+          {row.billNumber || "Payment"}
           {row.note ? <span>{row.note}</span> : null}
         </td>
         <td className="is-amount" data-label="Amount">
@@ -286,28 +304,32 @@ function AccountStatement({ account, onPrint, onEdit, onDelete }) {
   };
 
   return (
-    <section className="list-sheet">
+    <>
       <Totals
+        side={account.side}
+        title="Full total of this account"
         billed={account.billed}
         paid={account.paid}
         balance={account.balance}
       />
-      <table className="account-table">
-        <thead>
-          <tr>
-            <th>Date</th>
-            <th>Bill no.</th>
-            <th className="is-amount">Amount</th>
-            <th className="is-amount">Credit</th>
-            <th className="is-amount">Debit</th>
-            <th>
-              <span className="sr-only">Actions</span>
-            </th>
-          </tr>
-        </thead>
-        <tbody>{account.rows.map(renderRow)}</tbody>
-      </table>
-    </section>
+      <section className="list-sheet">
+        <table className="account-table">
+          <thead>
+            <tr>
+              <th>Date</th>
+              <th>Bill no.</th>
+              <th className="is-amount">Amount</th>
+              <th className="is-amount">Credit</th>
+              <th className="is-amount">Debit</th>
+              <th>
+                <span className="sr-only">Actions</span>
+              </th>
+            </tr>
+          </thead>
+          <tbody>{account.rows.map(renderRow)}</tbody>
+        </table>
+      </section>
+    </>
   );
 }
 
@@ -346,6 +368,9 @@ export default function AccountPage({ side, accountKey }) {
       requestRef.current += 1;
     };
   }, [load]);
+
+  const handlePrint = (nextContent) =>
+    printAccount(nextContent, () => setPrintContent(nextContent));
 
   useEffect(() => {
     if (!printContent) return;
@@ -419,7 +444,7 @@ export default function AccountPage({ side, accountKey }) {
     content = (
       <AccountStatement
         account={account}
-        onPrint={setPrintContent}
+        onPrint={handlePrint}
         onEdit={({ kind, record }) =>
           setDialog({ type: kind === "bill" ? "purchase" : kind, record })
         }
@@ -477,7 +502,7 @@ export default function AccountPage({ side, accountKey }) {
               <button
                 type="button"
                 className="button secondary"
-                onClick={() => setPrintContent(getStatementContent(account))}
+                onClick={() => handlePrint(getStatementContent(account))}
               >
                 <Printer size={18} />
                 Print

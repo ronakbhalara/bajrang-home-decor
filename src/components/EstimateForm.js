@@ -30,6 +30,7 @@ import {
   calculatePayable,
   createEmptyItem,
   createHeading,
+  createSingleHeading,
   formatCurrency,
   getQuantityNumber,
   getToday,
@@ -49,10 +50,11 @@ import { compressImage } from "@/lib/image";
 import { toWhatsAppNumber } from "@/lib/phone";
 import {
   createPhotoGroup,
-  getPhotoGroups,
   groupPhotos,
   isInGroup,
+  splitPhotoGroups,
 } from "@/lib/photo-groups";
+import { printEstimate as printEstimatePages } from "@/lib/print";
 import { shareOnWhatsApp } from "@/lib/share";
 import {
   deleteEstimateImage,
@@ -103,14 +105,23 @@ const withNextRow = (items) =>
     ? [...items, createEmptyItem()]
     : items;
 
+// Drops the marks before single items once no single item is left below them.
+const withoutEmptySingles = (items) =>
+  items.filter(
+    (item, index) =>
+      !item.isSingle || (items[index + 1] && !isHeading(items[index + 1])),
+  );
+
 // Rooms without items are left out.
 const serializeItems = (items) =>
   groupItems(items.filter((item) => !isBlankItem(item)))
     .filter((group) => group.items.length)
-    .flatMap(({ heading, items: groupedItems }) => [
+    .flatMap(({ heading, items: groupedItems }, index) => [
       ...(heading
         ? [{ type: heading.type, description: heading.description.trim() }]
-        : []),
+        : index
+          ? [{ type: "heading", description: "", isSingle: true }]
+          : []),
       ...groupedItems.map(({ description, quantity, rate, amount }) => ({
         description: description.trim(),
         quantity: serializeQuantity(quantity),
@@ -167,22 +178,20 @@ export default function EstimateForm({
   const [advanceMode, setAdvanceMode] = useState(
     initialEstimate?.advanceMode || "",
   );
-  const [existingImages, setExistingImages] = useState(
-    initialEstimate?.images || [],
+  const [initialPhotos] = useState(() =>
+    splitPhotoGroups(initialEstimate || {}),
   );
+  const [existingImages, setExistingImages] = useState(initialPhotos.images);
   const [removedExistingImages, setRemovedExistingImages] = useState([]);
   const [newImages, setNewImages] = useState([]);
-  // Photos are printed in groups, each with one note beside it.
-  const [photoGroups, setPhotoGroups] = useState(() =>
-    getPhotoGroups(initialEstimate),
-  );
-  // The group of every photo that is still being made smaller.
-  const [preparing, setPreparing] = useState([]);
-  const [cameraGroupId, setCameraGroupId] = useState("");
+  // Each photo has a group of its own, which holds its note.
+  const [photoGroups, setPhotoGroups] = useState(initialPhotos.photoGroups);
+  // How many photos are still being made smaller.
+  const [preparingCount, setPreparingCount] = useState(0);
+  const [cameraOpen, setCameraOpen] = useState(false);
   // The photo in the crop dialog, with the callbacks that close it.
   const [cropping, setCropping] = useState(null);
   const cameraInputRef = useRef(null);
-  const cameraInputGroupRef = useRef("");
   // Uploads of unsaved photos, by preview URL. They start as soon as a photo
   // is added so that saving does not have to wait for them.
   const uploadsRef = useRef(new Map());
@@ -203,7 +212,7 @@ export default function EstimateForm({
     setExistingImages([]);
     setRemovedExistingImages([]);
     setNewImages([]);
-    setPhotoGroups(getPhotoGroups(null));
+    setPhotoGroups([]);
   };
 
   useEffect(() => {
@@ -324,6 +333,8 @@ export default function EstimateForm({
     ],
   );
 
+  const photos = groupPhotos(photoGroups, documentEstimate.images);
+
   const updateItem = (id, field, value) => {
     if (
       (field === "quantity" && value.trim().startsWith("-")) ||
@@ -359,6 +370,23 @@ export default function EstimateForm({
     });
   };
 
+  // Adds an item at the end of the bill that is in no room.
+  const addSingleItem = () => {
+    setItems((currentItems) => {
+      const lastGroup = groupItems(currentItems).at(-1);
+      // A final bill does not show the rooms.
+      if (isFinalBill || !lastGroup.heading) {
+        return [...currentItems, createEmptyItem()];
+      }
+      // The empty row kept ready at the end moves out of the room.
+      const keptItems =
+        lastGroup.items.length > 1 && isBlankItem(currentItems.at(-1))
+          ? currentItems.slice(0, -1)
+          : currentItems;
+      return [...keptItems, createSingleHeading(), createEmptyItem()];
+    });
+  };
+
   const addRoom = () => {
     setItems((currentItems) => {
       // The empty row kept ready at the end moves into the new room.
@@ -366,7 +394,7 @@ export default function EstimateForm({
         ? currentItems.slice(0, -1)
         : currentItems;
       return [
-        ...keptItems,
+        ...withoutEmptySingles(keptItems),
         { ...createHeading(), isNew: true },
         createEmptyItem(),
       ];
@@ -374,11 +402,13 @@ export default function EstimateForm({
   };
 
   const removeItem = (id) => {
-    setItems((currentItems) =>
-      currentItems.length === 1
-        ? currentItems
-        : withNextRow(currentItems.filter((item) => item.id !== id)),
-    );
+    setItems((currentItems) => {
+      if (currentItems.length === 1) return currentItems;
+      const keptItems = withoutEmptySingles(
+        currentItems.filter((item) => item.id !== id),
+      );
+      return keptItems.length ? withNextRow(keptItems) : [createEmptyItem()];
+    });
   };
 
   const startUpload = ({ file, previewUrl }) => {
@@ -437,7 +467,7 @@ export default function EstimateForm({
     return chosen;
   };
 
-  const addPhotos = async (files, groupId) => {
+  const addPhotos = async (files) => {
     const validFiles = files.filter((file) => {
       if (!allowedImageTypes.includes(file.type)) {
         toast.error(
@@ -453,12 +483,12 @@ export default function EstimateForm({
     });
 
     const photos = await choosePhotos(validFiles);
-    if (photos.length) preparePhotos(photos, groupId);
+    if (photos.length) preparePhotos(photos);
     return photos.length > 0;
   };
 
-  const preparePhotos = async (photos, groupId) => {
-    setPreparing((current) => [...current, ...photos.map(() => groupId)]);
+  const preparePhotos = async (photos) => {
+    setPreparingCount((current) => current + photos.length);
     let originalSize = 0;
     let finalSize = 0;
     // One at a time: several full-size photos at once can exhaust a phone.
@@ -470,20 +500,19 @@ export default function EstimateForm({
         }
         originalSize += original.size;
         finalSize += file.size;
+        const group = createPhotoGroup();
         const image = {
           file,
           previewUrl: URL.createObjectURL(file),
-          groupId,
+          groupId: group.id,
         };
         startUpload(image);
+        setPhotoGroups((current) => [...current, group]);
         setNewImages((current) => [...current, image]);
       } catch (error) {
         toast.error(error?.message || `${original.name} could not be added.`);
       } finally {
-        setPreparing((current) => {
-          const index = current.indexOf(groupId);
-          return current.filter((_, position) => position !== index);
-        });
+        setPreparingCount((current) => current - 1);
       }
     }
 
@@ -494,20 +523,19 @@ export default function EstimateForm({
     }
   };
 
-  const handleFiles = (event, groupId) => {
+  const handleFiles = (event) => {
     const files = [...event.target.files];
     event.target.value = "";
-    addPhotos(files, groupId);
+    addPhotos(files);
   };
 
-  const openCamera = (groupId) => {
+  const openCamera = () => {
     // Phones take better photos with their own camera app.
     const isTouchDevice = window.matchMedia("(pointer: coarse)").matches;
     if (isTouchDevice || !navigator.mediaDevices?.getUserMedia) {
-      cameraInputGroupRef.current = groupId;
       cameraInputRef.current.click();
     } else {
-      setCameraGroupId(groupId);
+      setCameraOpen(true);
     }
   };
 
@@ -533,10 +561,7 @@ export default function EstimateForm({
     );
   };
 
-  const addPhotoGroup = () => {
-    setPhotoGroups((current) => [...current, createPhotoGroup()]);
-  };
-
+  // Removes a photo with its note.
   const removePhotoGroup = (group) => {
     keptExistingImages
       .filter((image) => isInGroup(image, group))
@@ -741,24 +766,22 @@ export default function EstimateForm({
   };
 
   const handlePrint = () => {
-    setPrintEstimate({ ...documentEstimate, nonce: Date.now() });
+    printEstimatePages(documentEstimate, () =>
+      setPrintEstimate({ ...documentEstimate, nonce: Date.now() }),
+    );
   };
 
-  const renderAddItem = (lastRowId) => (
-    <button
-      type="button"
-      className="add-item-button"
-      onClick={() => addItem(lastRowId)}
-    >
+  const renderAddItem = (onClick, label = "Add item") => (
+    <button type="button" className="add-item-button" onClick={onClick}>
       <Plus size={18} />
-      Add item
+      {label}
     </button>
   );
 
-  // Each room has its own button to add items.
+  // Each room has its own button to add items. This one adds outside the rooms.
   const addButtons = readOnly ? null : (
     <>
-      {!hasRooms ? renderAddItem(items.at(-1).id) : null}
+      {renderAddItem(addSingleItem, hasRooms ? "Add single item" : undefined)}
       {!isFinalBill ? (
         <button type="button" className="add-item-button" onClick={addRoom}>
           <Plus size={18} />
@@ -892,8 +915,8 @@ export default function EstimateForm({
                 </tr>
               </thead>
               <tbody>
-                {groups.map(({ heading, items: groupedItems, total }) => (
-                  <Fragment key={heading?.id || "first"}>
+                {groups.map(({ id, heading, items: groupedItems, firstNumber, total }) => (
+                  <Fragment key={id || "first"}>
                     {heading ? (
                       <tr className="room-row">
                         <td colSpan={5} className="room-cell">
@@ -925,7 +948,7 @@ export default function EstimateForm({
                     ) : null}
                     {groupedItems.map((item, index) => (
                       <tr key={item.id}>
-                        <td className="number-cell">{index + 1}</td>
+                        <td className="number-cell">{firstNumber + index}</td>
                         <td className="description-cell">
                           <GujaratiInput
                             value={item.description}
@@ -934,7 +957,7 @@ export default function EstimateForm({
                             }
                             disabled={readOnly}
                             placeholder={readOnly ? "" : "Type an item, e.g. sofa"}
-                            aria-label={`Item ${index + 1} description`}
+                            aria-label={`Item ${firstNumber + index} description`}
                           />
                         </td>
                         <td data-label="Qty / Unit">
@@ -943,7 +966,7 @@ export default function EstimateForm({
                             autoComplete="off"
                             maxLength={14}
                             placeholder={readOnly ? "" : "2 mt"}
-                            aria-label={`Item ${index + 1} quantity and unit`}
+                            aria-label={`Item ${firstNumber + index} quantity and unit`}
                             value={item.quantity}
                             onChange={(event) =>
                               updateItem(item.id, "quantity", event.target.value)
@@ -955,7 +978,7 @@ export default function EstimateForm({
                           <input
                             type="number"
                             inputMode="decimal"
-                            aria-label={`Item ${index + 1} rate`}
+                            aria-label={`Item ${firstNumber + index} rate`}
                             min="0"
                             step="0.01"
                             value={item.rate}
@@ -975,7 +998,7 @@ export default function EstimateForm({
                               className="remove-row"
                               onClick={() => removeItem(item.id)}
                               disabled={items.length === 1}
-                              aria-label={`Remove item ${index + 1}`}
+                              aria-label={`Remove item ${firstNumber + index}`}
                             >
                               <Trash2 size={18} />
                             </button>
@@ -988,7 +1011,9 @@ export default function EstimateForm({
                         <td colSpan={3}>
                           <div>
                             {!readOnly
-                              ? renderAddItem((groupedItems.at(-1) || heading).id)
+                              ? renderAddItem(() =>
+                                  addItem((groupedItems.at(-1) || heading).id),
+                                )
                               : null}
                             <span>{heading.description}</span>
                           </div>
@@ -1074,125 +1099,37 @@ export default function EstimateForm({
                   <h2>Customer images</h2>
                   {isFinalBill ? (
                     <p>
-                      Each group is printed with its photos on the left and its
-                      note in a box on the right. Every new line of a note
-                      becomes a bullet point.
+                      Each photo is printed on the left with its note on the
+                      right, up to 8 on a page. Every new line of a note becomes
+                      a bullet point.
                     </p>
                   ) : null}
                 </div>
               </div>
 
-              {photoGroups.map((group, index) => (
-                <div className="photo-group-card" key={group.id}>
-                  {isFinalBill ? (
-                    <div className="photo-group-actions">
-                      <button
-                        type="button"
-                        className="button secondary"
-                        onClick={() => openCamera(group.id)}
-                        disabled={saving}
-                      >
-                        <Camera size={18} />
-                        Take photo
-                      </button>
-                      <label className="button secondary upload-button">
-                        <UploadCloud size={18} />
-                        Upload images
-                        <input
-                          type="file"
-                          accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp"
-                          multiple
-                          aria-label={`Upload images to group ${index + 1}`}
-                          onChange={(event) => handleFiles(event, group.id)}
-                          disabled={saving}
-                        />
-                      </label>
-                      {photoGroups.length > 1 ? (
-                        <button
-                          type="button"
-                          className="remove-row"
-                          onClick={() => removePhotoGroup(group)}
-                          disabled={saving || preparing.includes(group.id)}
-                          aria-label={`Remove photo group ${index + 1}`}
-                          title="Remove group with its photos"
-                        >
-                          <Trash2 size={18} />
-                        </button>
-                      ) : null}
-                    </div>
-                  ) : null}
-
-                  <div className="image-grid">
-                    {keptExistingImages
-                      .filter((image) => isInGroup(image, group))
-                      .map((image, index) => (
-                        <div className="image-card" key={image.storagePath}>
-                          <img src={image.imageUrl} alt={`Photo ${index + 1}`} />
-                          <button
-                            type="button"
-                            onClick={() => removeExistingImage(image)}
-                            disabled={saving}
-                            aria-label={`Remove photo ${index + 1}`}
-                          >
-                            <Trash2 size={16} />
-                          </button>
-                        </div>
-                      ))}
-                    {newImages
-                      .filter((image) => isInGroup(image, group))
-                      .map((image) => (
-                        <div className="image-card" key={image.previewUrl}>
-                          <img src={image.previewUrl} alt={image.file.name} />
-                          <button
-                            type="button"
-                            onClick={() => removeNewImage(image.previewUrl)}
-                            disabled={saving}
-                            aria-label={`Remove ${image.file.name}`}
-                          >
-                            <Trash2 size={16} />
-                          </button>
-                        </div>
-                      ))}
-                    {preparing.includes(group.id) ? (
-                      <div className="image-card is-preparing">
-                        <div
-                          className="spinner"
-                          role="status"
-                          aria-label="Preparing photos"
-                        />
-                      </div>
-                    ) : null}
-                  </div>
-
-                  {isFinalBill ? (
-                    <div className="field photo-note">
-                      <label htmlFor={`note-${group.id}`}>Note</label>
-                      <GujaratiInput
-                        multiline
-                        id={`note-${group.id}`}
-                        value={group.note}
-                        onChange={(note) => updatePhotoNote(group.id, note)}
-                        disabled={saving}
-                        maxLength={1000}
-                        rows={4}
-                        placeholder="Type one point, then press Enter for the next"
-                      />
-                    </div>
-                  ) : null}
-                </div>
-              ))}
-
               {isFinalBill ? (
-                <>
+                <div className="photo-actions">
                   <button
                     type="button"
-                    className="add-item-button"
-                    onClick={addPhotoGroup}
+                    className="button secondary"
+                    onClick={openCamera}
                     disabled={saving}
                   >
-                    <Plus size={18} />
-                    Add photo group
+                    <Camera size={18} />
+                    Take photo
                   </button>
+                  <label className="button secondary upload-button">
+                    <UploadCloud size={18} />
+                    Upload images
+                    <input
+                      type="file"
+                      accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp"
+                      multiple
+                      aria-label="Upload images"
+                      onChange={handleFiles}
+                      disabled={saving}
+                    />
+                  </label>
                   <input
                     ref={cameraInputRef}
                     type="file"
@@ -1200,17 +1137,61 @@ export default function EstimateForm({
                     capture="environment"
                     aria-label="Take photo"
                     hidden
-                    onChange={(event) =>
-                      handleFiles(event, cameraInputGroupRef.current)
-                    }
+                    onChange={handleFiles}
                   />
-                </>
+                </div>
               ) : null}
 
-              {cameraGroupId ? (
+              {photos.map((photo, index) => (
+                <div className="photo-card" key={photo.id}>
+                  {photo.images.map((image) => (
+                    <div className="image-card" key={image.storagePath}>
+                      <img src={image.imageUrl} alt={`Photo ${index + 1}`} />
+                    </div>
+                  ))}
+                  {isFinalBill ? (
+                    <div className="field photo-note">
+                      <label htmlFor={`note-${photo.id}`}>
+                        Note for photo {index + 1}
+                      </label>
+                      <GujaratiInput
+                        multiline
+                        id={`note-${photo.id}`}
+                        value={photo.note}
+                        onChange={(note) => updatePhotoNote(photo.id, note)}
+                        disabled={saving}
+                        maxLength={1000}
+                        rows={3}
+                        placeholder="Type one point, then press Enter for the next"
+                      />
+                    </div>
+                  ) : null}
+                  <button
+                    type="button"
+                    className="remove-row"
+                    onClick={() => removePhotoGroup(photo)}
+                    disabled={saving}
+                    aria-label={`Remove photo ${index + 1}`}
+                    title="Remove photo with its note"
+                  >
+                    <Trash2 size={18} />
+                  </button>
+                </div>
+              ))}
+              {preparingCount ? (
+                <div className="photo-card is-preparing">
+                  <div
+                    className="spinner"
+                    role="status"
+                    aria-label="Preparing photos"
+                  />
+                </div>
+              ) : null}
+
+              {cameraOpen ? (
                 <CameraDialog
-                  onCapture={(file) => addPhotos([file], cameraGroupId)}
-                  onClose={() => setCameraGroupId("")}
+                  onCapture={(file) => addPhotos([file])}
+                  onClose={() => setCameraOpen(false)}
                 />
               ) : null}
               {cropping ? <CropDialog key={cropping.url} {...cropping} /> : null}
@@ -1223,7 +1204,7 @@ export default function EstimateForm({
                 type="button"
                 className="button primary save-button"
                 onClick={handleSave}
-                disabled={saving || preparing.length > 0}
+                disabled={saving || preparingCount > 0}
               >
                 <Save size={18} />
                 {saving

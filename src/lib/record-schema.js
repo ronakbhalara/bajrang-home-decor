@@ -47,7 +47,7 @@ const quantity = (value, field) =>
   typeof value === "number" ? amount(value, field) : text(50)(value, field);
 
 const heading = object(
-  { type: oneOf("heading"), description: text(2000) },
+  { type: oneOf("heading"), description: text(2000), isSingle: flag },
   ["description"],
 );
 const item = object(
@@ -89,7 +89,7 @@ export const checkBill = object(
     advanceMode: paymentMode,
     photoGroups: listOf(
       object({ id: text(64), note: text(5000) }, ["id", "note"]),
-      200,
+      500,
     ),
     images: listOf(image, 500),
   },
