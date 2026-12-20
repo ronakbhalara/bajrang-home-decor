@@ -18,6 +18,8 @@ const montserrat = Montserrat({
 export const metadata = {
   title: "Estimate & Quotation Management",
   description: "Professional estimate management for Bajrang Home Decor",
+  // The name under the logo on an iPhone home screen.
+  appleWebApp: { capable: false, title: "Bajarang" },
 };
 
 export default function RootLayout({ children }) {
