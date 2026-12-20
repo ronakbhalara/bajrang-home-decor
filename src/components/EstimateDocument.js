@@ -65,6 +65,11 @@ export default function EstimateDocument({
   const images = (estimate.images || []).map((image, index) =>
     preparedImages ? { ...image, imageUrl: preparedImages[index] } : image,
   );
+  // A final bill without any amount has an empty total, to be written by hand.
+  const total =
+    estimate.isFinalBill && !estimate.grandTotal
+      ? null
+      : calculatePayable(estimate);
   const imageLayout = getImageGridLayout(images.length);
   const split = splitPhotoGroups({ ...estimate, images });
 
@@ -80,7 +85,7 @@ export default function EstimateDocument({
           date={estimate.date}
           rows={rows}
           summary={pageIndex === pages.length - 1 ? summary : []}
-          total={calculatePayable(estimate)}
+          total={total}
           isFinalBill={estimate.isFinalBill}
           data-pdf-page={isPdf ? "bill" : undefined}
         />

@@ -5,17 +5,17 @@ import { createInterface } from "readline";
 import { Writable } from "stream";
 import { cert, initializeApp } from "firebase-admin/app";
 import { getFirestore } from "firebase-admin/firestore";
+import { MIN_PASSWORD_LENGTH, isEmail } from "../src/lib/login-rules.mjs";
 import { hashPassword } from "../src/lib/password.mjs";
 import { readServiceAccount } from "../src/lib/service-account.mjs";
 
-const MIN_LENGTH = 12;
 const stop = (message) => {
   console.error(message);
   process.exit(1);
 };
 
 const email = process.argv[2]?.trim().toLowerCase();
-if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email || "")) {
+if (!isEmail(email || "")) {
   stop("Usage: npm run setup-user -- <email>");
 }
 if (process.argv[3]) {
@@ -37,8 +37,8 @@ const ask = async (question) => {
   return value || "";
 };
 
-const password = await ask(`New password, at least ${MIN_LENGTH} characters: `);
-if (password.length < MIN_LENGTH) stop("The password is too short.");
+const password = await ask(`New password, at least ${MIN_PASSWORD_LENGTH} characters: `);
+if (password.length < MIN_PASSWORD_LENGTH) stop("The password is too short.");
 if ((await ask("The same password again: ")) !== password) {
   stop("The two passwords are different.");
 }

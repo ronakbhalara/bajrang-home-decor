@@ -69,6 +69,9 @@ HttpOnly session cookie. After five wrong attempts an address has to wait 15
 minutes. Changing the password ends all sessions within a minute. Firebase
 Authentication is not required.
 
+"Change email or password" on the login page asks for the current ones. If they
+are forgotten, use `npm run setup-user`.
+
 ## Database access
 
 The browser never opens Firestore. It sends every request to `/api/data`, which

@@ -158,6 +158,16 @@ button:disabled {
   margin-top: 8px;
 }
 
+.login-link {
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--teal);
+  font-weight: 600;
+  text-decoration: underline;
+}
+
 .login-foot {
   position: relative;
   height: 130px;
@@ -2454,6 +2464,14 @@ body > div > img[src^="data:image/gif"] {
     padding: 5px 10px 0;
     grid-column: 4 / 6;
     line-height: 40px;
+  }
+
+  .items-table tbody td.amount-input {
+    padding: 5px 0 0;
+  }
+
+  .items-table td.amount-input::before {
+    padding: 0 10px;
   }
 
   .items-table td[data-label]::before {

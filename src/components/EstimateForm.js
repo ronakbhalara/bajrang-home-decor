@@ -38,6 +38,8 @@ import {
   groupItems,
   isHeading,
   serializeQuantity,
+  sumItemAmounts,
+  toAmount,
 } from "@/lib/format";
 import {
   createEstimate,
@@ -75,12 +77,23 @@ const formatFileSize = (bytes) =>
     ? `${(bytes / 1024 / 1024).toFixed(1)} MB`
     : `${Math.max(1, Math.round(bytes / 1024))} KB`;
 
-const normalizeItems = (items) =>
+const normalizeItems = (items, isFinalBill) =>
   (items?.length ? items : [createEmptyItem()]).map((item) => {
     if (isHeading(item)) return { ...item, id: item.id || crypto.randomUUID() };
 
     const normalizedItem = { ...item };
     delete normalizedItem.unit;
+
+    // What was left empty on a final bill is stored as 0.
+    if (isFinalBill) {
+      return {
+        ...normalizedItem,
+        id: item.id || crypto.randomUUID(),
+        quantity: item.quantity || "",
+        rate: item.rate || "",
+        amount: item.amount || "",
+      };
+    }
 
     return {
       ...normalizedItem,
@@ -93,15 +106,29 @@ const normalizeItems = (items) =>
 
 const isBlankItem = (item) =>
   !isHeading(item) &&
-  !item.description.trim() && item.quantity === "" && item.rate === "";
+  !item.description.trim() &&
+  item.quantity === "" &&
+  item.rate === "" &&
+  !Number(item.amount);
 
-const isCompleteItem = (item) =>
+// A final bill item only needs a description.
+const isCompleteItem = (item, isFinalBill) =>
   !isHeading(item) &&
-  Boolean(item.description.trim()) && item.quantity !== "" && item.rate !== "";
+  Boolean(item.description.trim()) &&
+  (isFinalBill || (item.quantity !== "" && item.rate !== ""));
+
+// On a final bill the amount can be typed. It is worked out again when the
+// quantity or rate changes, and a typed one stays if one of them is empty.
+const getNextAmount = (item, nextItem, isFinalBill) => {
+  const amount = calculateItemAmount(nextItem.quantity, nextItem.rate);
+  if (!isFinalBill || amount) return amount;
+  const previous = calculateItemAmount(item.quantity, item.rate);
+  return previous && previous === toAmount(item.amount) ? "" : item.amount;
+};
 
 // Keeps an empty row ready as soon as the last item is filled in.
-const withNextRow = (items) =>
-  isHeading(items[items.length - 1]) || isCompleteItem(items[items.length - 1])
+const withNextRow = (items, isFinalBill) =>
+  isHeading(items.at(-1)) || isCompleteItem(items.at(-1), isFinalBill)
     ? [...items, createEmptyItem()]
     : items;
 
@@ -126,7 +153,7 @@ const serializeItems = (items) =>
         description: description.trim(),
         quantity: serializeQuantity(quantity),
         rate: Number(rate),
-        amount: Number(amount),
+        amount: toAmount(amount),
       })),
     ]);
 
@@ -163,14 +190,14 @@ export default function EstimateForm({
   );
   const estimateNumber = typedNumber ?? nextNumber;
   const [date, setDate] = useState(initialEstimate?.date || getToday());
-  const [items, setItems] = useState(() => {
-    const initialItems = normalizeItems(initialEstimate?.items);
-    return readOnly ? initialItems : withNextRow(initialItems);
-  });
   // A final bill is the same estimate with a discount, an advance and photos.
   const [isFinalBill, setIsFinalBill] = useState(
     finalBill || Boolean(initialEstimate?.isFinalBill),
   );
+  const [items, setItems] = useState(() => {
+    const initialItems = normalizeItems(initialEstimate?.items, isFinalBill);
+    return readOnly ? initialItems : withNextRow(initialItems, isFinalBill);
+  });
   const [discount, setDiscount] = useState(initialEstimate?.discount || "");
   const [advanceAmount, setAdvanceAmount] = useState(
     initialEstimate?.advanceAmount || "",
@@ -209,6 +236,9 @@ export default function EstimateForm({
     setTypedNumber(null);
     setDate(getToday());
     setItems([createEmptyItem()]);
+    setDiscount("");
+    setAdvanceAmount("");
+    setAdvanceMode("");
     setExistingImages([]);
     setRemovedExistingImages([]);
     setNewImages([]);
@@ -278,7 +308,10 @@ export default function EstimateForm({
       ),
   );
 
-  const grandTotal = useMemo(() => calculateGrandTotal(items), [items]);
+  const grandTotal = useMemo(
+    () => (isFinalBill ? sumItemAmounts(items) : calculateGrandTotal(items)),
+    [isFinalBill, items],
+  );
 
   const groups = groupItems(getVisibleItems(items, isFinalBill));
   const hasRooms = groups.some(({ heading }) => heading);
@@ -338,9 +371,9 @@ export default function EstimateForm({
   const updateItem = (id, field, value) => {
     if (
       (field === "quantity" && value.trim().startsWith("-")) ||
-      (field === "rate" && Number(value) < 0)
+      (["rate", "amount"].includes(field) && Number(value) < 0)
     ) {
-      toast.error("Quantity and rate cannot be negative.");
+      toast.error("Quantity, rate and amount cannot be negative.");
       return;
     }
 
@@ -349,11 +382,11 @@ export default function EstimateForm({
         currentItems.map((item) => {
           if (item.id !== id) return item;
           const nextItem = { ...item, [field]: value };
-          return {
-            ...nextItem,
-            amount: calculateItemAmount(nextItem.quantity, nextItem.rate),
-          };
+          return ["quantity", "rate"].includes(field)
+            ? { ...nextItem, amount: getNextAmount(item, nextItem, isFinalBill) }
+            : nextItem;
         }),
+        isFinalBill,
       ),
     );
   };
@@ -407,7 +440,9 @@ export default function EstimateForm({
       const keptItems = withoutEmptySingles(
         currentItems.filter((item) => item.id !== id),
       );
-      return keptItems.length ? withNextRow(keptItems) : [createEmptyItem()];
+      return keptItems.length
+        ? withNextRow(keptItems, isFinalBill)
+        : [createEmptyItem()];
     });
   };
 
@@ -601,7 +636,23 @@ export default function EstimateForm({
     const filledItems = items.filter(
       (item) => !isHeading(item) && !isBlankItem(item),
     );
-    if (
+    if (isFinalBill) {
+      if (
+        !filledItems.length ||
+        filledItems.some((item) => !item.description.trim())
+      ) {
+        return "Every item needs a description.";
+      }
+      if (
+        filledItems.some(
+          (item) =>
+            String(item.quantity).trim() &&
+            getQuantityNumber(item.quantity) <= 0,
+        )
+      ) {
+        return "Write the quantity as 2 or 2 mt, or leave it empty.";
+      }
+    } else if (
       !filledItems.length ||
       filledItems.some(
         (item) =>
@@ -988,9 +1039,27 @@ export default function EstimateForm({
                             disabled={readOnly}
                           />
                         </td>
-                        <td className="amount-cell" data-label="Amount">
-                          {formatCurrency(item.amount)}
-                        </td>
+                        {isFinalBill && !readOnly ? (
+                          <td className="amount-input" data-label="Amount">
+                            <input
+                              type="number"
+                              inputMode="decimal"
+                              aria-label={`Item ${firstNumber + index} amount`}
+                              min="0"
+                              step="0.01"
+                              value={item.amount || ""}
+                              onChange={(event) =>
+                                updateItem(item.id, "amount", event.target.value)
+                              }
+                            />
+                          </td>
+                        ) : (
+                          <td className="amount-cell" data-label="Amount">
+                            {isFinalBill && !item.amount
+                              ? ""
+                              : formatCurrency(item.amount)}
+                          </td>
+                        )}
                         {!readOnly ? (
                           <td className="action-cell">
                             <button

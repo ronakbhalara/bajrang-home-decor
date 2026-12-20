@@ -4,8 +4,9 @@
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import toast from "react-hot-toast";
-import { Eye, EyeOff } from "lucide-react";
+import ChangeLoginForm from "@/components/ChangeLoginForm";
 import LetterheadWave from "@/components/LetterheadWave";
+import PasswordField from "@/components/PasswordField";
 import { useAuth } from "@/context/AuthContext";
 
 const loginErrorMessage = (code) => {
@@ -27,7 +28,7 @@ export default function LoginPage() {
   const { user, loading, refreshSession } = useAuth();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
-  const [showPassword, setShowPassword] = useState(false);
+  const [changing, setChanging] = useState(false);
   const [submitting, setSubmitting] = useState(false);
 
   useEffect(() => {
@@ -98,51 +99,58 @@ export default function LoginPage() {
           />
         </div>
 
-        <form onSubmit={handleSubmit} noValidate>
-          <h1>Admin login</h1>
+        {changing ? (
+          <ChangeLoginForm
+            initialEmail={email}
+            onDone={(newEmail) => {
+              setEmail(newEmail);
+              setPassword("");
+              setChanging(false);
+            }}
+            onCancel={() => setChanging(false)}
+          />
+        ) : (
+          <form onSubmit={handleSubmit} noValidate>
+            <h1>Admin login</h1>
 
-          <div className="field">
-            <label htmlFor="email">Email address</label>
-            <input
-              id="email"
-              type="email"
-              value={email}
-              onChange={(event) => setEmail(event.target.value)}
-              autoComplete="email"
-              disabled={submitting}
-            />
-          </div>
-
-          <div className="field">
-            <label htmlFor="password">Password</label>
-            <div className="password-field">
+            <div className="field">
+              <label htmlFor="email">Email address</label>
               <input
-                id="password"
-                type={showPassword ? "text" : "password"}
-                value={password}
-                onChange={(event) => setPassword(event.target.value)}
-                autoComplete="current-password"
+                id="email"
+                type="email"
+                value={email}
+                onChange={(event) => setEmail(event.target.value)}
+                autoComplete="email"
                 disabled={submitting}
               />
-              <button
-                type="button"
-                className="password-toggle"
-                onClick={() => setShowPassword((visible) => !visible)}
-                aria-label={showPassword ? "Hide password" : "Show password"}
-              >
-                {showPassword ? <EyeOff size={20} /> : <Eye size={20} />}
-              </button>
             </div>
-          </div>
 
-          <button
-            className="button primary login-submit"
-            type="submit"
-            disabled={submitting}
-          >
-            {submitting ? "Logging in..." : "Log in"}
-          </button>
-        </form>
+            <PasswordField
+              id="password"
+              label="Password"
+              value={password}
+              onChange={setPassword}
+              autoComplete="current-password"
+              disabled={submitting}
+            />
+
+            <button
+              className="button primary login-submit"
+              type="submit"
+              disabled={submitting}
+            >
+              {submitting ? "Logging in..." : "Log in"}
+            </button>
+            <button
+              className="login-link"
+              type="button"
+              onClick={() => setChanging(true)}
+              disabled={submitting}
+            >
+              Change email or password
+            </button>
+          </form>
+        )}
       </section>
 
       <div className="login-foot" aria-hidden="true">

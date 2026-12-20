@@ -170,15 +170,15 @@ export default function EstimateList({ finalBills = false }) {
         <div>
           <h1>{finalBills ? "Final bills" : "Estimate list"}</h1>
         </div>
-        {!finalBills ? (
-          <button
-            type="button"
-            className="button primary"
-            onClick={() => router.push("/admin/estimate")}
-          >
-            New estimate
-          </button>
-        ) : null}
+        <button
+          type="button"
+          className="button primary"
+          onClick={() =>
+            router.push(finalBills ? "/admin/estimate?final=1" : "/admin/estimate")
+          }
+        >
+          {finalBills ? "Create bill" : "New estimate"}
+        </button>
       </div>
 
       <section className="list-sheet">
@@ -328,7 +328,7 @@ export default function EstimateList({ finalBills = false }) {
               {estimates.length
                 ? "Change the search or clear the bill date."
                 : finalBills
-                  ? "Press Final bill on an estimate and save it. It will show up here."
+                  ? "Press Create bill, or Final bill on an estimate, and save it. It will show up here."
                   : "Save a new estimate and it will show up here."}
             </p>
           </div>

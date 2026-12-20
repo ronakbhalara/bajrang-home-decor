@@ -1,5 +1,7 @@
 import "server-only";
 import { createHash } from "crypto";
+import { MAX_PASSWORD_LENGTH } from "@/lib/login-rules.mjs";
+import { hashPassword, verifyPassword } from "@/lib/password.mjs";
 import { getSessionFromRequest } from "@/lib/session.mjs";
 import { getDb } from "@/lib/server/db";
 
@@ -39,6 +41,50 @@ export async function getAdminProfile({ refresh = false } = {}) {
 // Ties a session to the password it was made with.
 export const getCredentialId = (profile) =>
   createHash("sha256").update(String(profile.passwordHash)).digest("base64url");
+
+// The email and password of a request, or null when one is missing.
+export const readLogin = (body) => {
+  const { email, password } = body || {};
+  return typeof email === "string" &&
+    typeof password === "string" &&
+    email.trim() &&
+    password &&
+    email.length <= 320 &&
+    password.length <= MAX_PASSWORD_LENGTH
+    ? { email: email.trim().toLowerCase(), password }
+    : null;
+};
+
+// The profile of the admin if the email and password are right, else null. The
+// password is checked for a wrong email too, so the time the answer takes does
+// not tell which of the two was wrong.
+export async function checkLogin({ email, password }, { refresh = false } = {}) {
+  const isValid = (profile) => {
+    const isPasswordValid = verifyPassword(
+      password,
+      profile?.passwordHash,
+      profile?.passwordSalt,
+    );
+    return (
+      isPasswordValid && profile.email === email && profile.role === "admin"
+    );
+  };
+
+  const { profile, isCached } = await getAdminProfile({ refresh });
+  if (isValid(profile)) return profile;
+  if (!isCached) return null;
+  // The password may have been changed since the profile was loaded.
+  const { profile: current } = await getAdminProfile({ refresh: true });
+  return isValid(current) ? current : null;
+}
+
+// Without a password only the email changes. Both end the older sessions.
+export async function saveLogin({ email, password }) {
+  await getDb()
+    .doc("users/admin")
+    .update({ email, ...(password && hashPassword(password)) });
+  cached = null;
+}
 
 export async function getAdminSession(request) {
   const session = getSessionFromRequest(request);

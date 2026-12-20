@@ -61,6 +61,10 @@ export const calculateGrandTotal = (items) =>
 
 export const toAmount = (value) => Math.round((Number(value) || 0) * 100) / 100;
 
+// On a final bill the amounts can be typed, so they are added up as they are.
+export const sumItemAmounts = (items) =>
+  toAmount(items.reduce((sum, item) => sum + toAmount(item.amount), 0));
+
 // What is left to pay. Only a final bill has a discount and an advance;
 // grandTotal is always the sum of the items.
 export const calculatePayable = ({

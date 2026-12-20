@@ -13,6 +13,10 @@ const formatBillDate = (date) => {
   return year && month && day ? `${day}-${month}-${year}` : date;
 };
 
+// On a final bill, what was not filled in stays empty instead of showing 0.
+const formatCell = (value, format, isFinalBill) =>
+  isFinalBill && !value ? "" : format(value);
+
 const BillTemplate = forwardRef(function BillTemplate(
   {
     customerName = "",
@@ -84,7 +88,9 @@ const BillTemplate = forwardRef(function BillTemplate(
           }
 
           const item = row?.item;
-          const quantity = item ? formatQuantity(item.quantity) : "";
+          const quantity = item
+            ? formatCell(item.quantity, formatQuantity, isFinalBill)
+            : "";
           return (
             <div className="bill-item-row" key={index}>
               <span>{row?.number}</span>
@@ -92,8 +98,12 @@ const BillTemplate = forwardRef(function BillTemplate(
               <span className={quantity.length > 10 ? "is-long" : undefined}>
                 {quantity}
               </span>
-              <span>{item ? formatAmount(item.rate) : ""}</span>
-              <span>{item ? formatAmount(item.amount) : ""}</span>
+              <span>
+                {item ? formatCell(item.rate, formatAmount, isFinalBill) : ""}
+              </span>
+              <span>
+                {item ? formatCell(item.amount, formatAmount, isFinalBill) : ""}
+              </span>
             </div>
           );
         })}
@@ -110,7 +120,9 @@ const BillTemplate = forwardRef(function BillTemplate(
         ))}
       </div>
 
-      <div className="bill-total">{formatAmount(total)}/-</div>
+      <div className="bill-total">
+        {total === null ? "" : `${formatAmount(total)}/-`}
+      </div>
       {isFinalBill ? (
         <img className="bill-signature" src="/api/signature" alt="" />
       ) : null}
