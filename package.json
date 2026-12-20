@@ -12,6 +12,7 @@
     "check-security": "node --env-file=.env.local scripts/check-security.mjs"
   },
   "dependencies": {
+    "fflate": "^0.8.4",
     "firebase-admin": "^14.7.0",
     "html2canvas": "^1.4.1",
     "jspdf": "^4.2.1",

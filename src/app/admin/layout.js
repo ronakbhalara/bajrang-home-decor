@@ -17,6 +17,7 @@ import {
   X,
 } from "lucide-react";
 import toast from "react-hot-toast";
+import BackupButton from "@/components/BackupButton";
 import LetterheadWave from "@/components/LetterheadWave";
 import ProtectedRoute from "@/components/ProtectedRoute";
 import { useAuth } from "@/context/AuthContext";
@@ -187,8 +188,11 @@ function AdminShell({ children }) {
             width="452"
             height="82"
           />
-          <div className="topbar-user" title={user?.email}>
-            <span className="topbar-email">{user?.email}</span>
+          <div className="topbar-user">
+            <BackupButton />
+            <span className="topbar-email" title={user?.email}>
+              {user?.email}
+            </span>
             <span className="topbar-avatar">
               <UserRound size={20} aria-hidden="true" />
             </span>

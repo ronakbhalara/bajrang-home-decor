@@ -48,7 +48,7 @@ const getLatestNumber = async (transaction, name) => {
   return latest.empty ? 0 : latest.docs[0].data().seriesNumber;
 };
 
-const FIRST_BILL_NUMBER = 1501;
+const FIRST_BILL_NUMBER = 1401;
 
 // Bills in the series carry a numeric seriesNumber. Older bills have random
 // numbers, so they do not move the series; a number they already use is skipped.

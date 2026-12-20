@@ -351,6 +351,24 @@ button:disabled {
   margin-left: auto;
 }
 
+.backup-button {
+  flex: 0 0 auto;
+}
+
+.backup-dialog {
+  width: min(520px, calc(100vw - 32px));
+}
+
+.backup-dialog h2 {
+  margin: 0;
+  font-size: 23px;
+  font-weight: 700;
+}
+
+.backup-dialog p {
+  margin: 10px 0 0;
+}
+
 .topbar-email {
   overflow: hidden;
   color: var(--muted);
@@ -2522,8 +2540,13 @@ body > div > img[src^="data:image/gif"] {
 }
 
 @media (max-width: 520px) {
-  .topbar-email {
+  .topbar-email,
+  .backup-button span {
     display: none;
+  }
+
+  .backup-button {
+    padding: 0 12px;
   }
 
   .admin-content {
