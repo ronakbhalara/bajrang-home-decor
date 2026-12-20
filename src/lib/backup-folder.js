@@ -1,6 +1,6 @@
-// Remembers the folder that was chosen for the backups. Only Chrome and Edge on
-// a computer let a page write to a folder. The choice is kept in IndexedDB,
-// because a folder cannot be stored as text.
+// Remembers the folder that was chosen for the backups. Only Chrome and Edge,
+// and not their older versions on a phone, let a page write to a folder. The
+// choice is kept in IndexedDB, because a folder cannot be stored as text.
 const STORE = "folders";
 const KEY = "backup";
 const MODE = { mode: "readwrite" };

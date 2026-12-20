@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { DatabaseBackup, FolderOpen } from "lucide-react";
 import toast from "react-hot-toast";
-import { BACKUP_FOLDER, createBackup, createBackupZip } from "@/lib/backup";
+import { BACKUP_FOLDER, createBackup, getBackupDownloads } from "@/lib/backup";
 import {
   canUseFolder,
   chooseFolder,
@@ -12,6 +12,9 @@ import {
   writeBackup,
 } from "@/lib/backup-folder";
 import { downloadBlob } from "@/lib/pdf";
+
+// A second download right behind the first can replace it on a phone.
+const DOWNLOAD_GAP = 1500;
 
 function FolderDialog({ busy, onChoose, onClose }) {
   const dialogRef = useRef(null);
@@ -65,17 +68,37 @@ export default function BackupButton() {
   const [busy, setBusy] = useState(false);
   const [asking, setAsking] = useState(false);
 
-  // Without a chosen folder the backup is downloaded as a ZIP file.
+  // Without a chosen folder the backup is downloaded as two files.
   const save = async (chosen) => {
     const toastId = toast.loading("Making the backup...");
     try {
       const backup = await createBackup();
       if (!chosen) {
-        downloadBlob(
-          createBackupZip(backup),
-          `${BACKUP_FOLDER} ${backup.folder}.zip`,
+        const [json, excel] = getBackupDownloads(backup);
+        downloadBlob(excel.blob, excel.name);
+        await new Promise((resolve) => setTimeout(resolve, DOWNLOAD_GAP));
+        downloadBlob(json.blob, json.name);
+        // Some phones let only the first file through without a new tap.
+        toast.success(
+          <span>
+            Backup downloaded: Excel and JSON. Is one missing? Tap it:{" "}
+            <button
+              type="button"
+              className="toast-link"
+              onClick={() => downloadBlob(excel.blob, excel.name)}
+            >
+              Excel
+            </button>{" "}
+            <button
+              type="button"
+              className="toast-link"
+              onClick={() => downloadBlob(json.blob, json.name)}
+            >
+              JSON
+            </button>
+          </span>,
+          { id: toastId, duration: 20000 },
         );
-        toast.success("Backup downloaded.", { id: toastId });
         return;
       }
       await writeBackup(chosen, BACKUP_FOLDER, backup);

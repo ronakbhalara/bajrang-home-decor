@@ -1,4 +1,3 @@
-import { zipSync } from "fflate";
 import { buildAccounts, getPaymentMode, getPurchaseNumber } from "@/lib/accounts";
 import { callApi } from "@/lib/api";
 import { expandBill, expandPurchase } from "@/lib/compact";
@@ -301,24 +300,24 @@ export async function createBackup() {
     // A folder name cannot have a colon.
     folder: getDateAndTime(date, "-"),
     files: [
-      { name: "bajrang-backup.json", content: new TextEncoder().encode(json) },
-      { name: "bajrang-backup.xlsx", content: createXlsx(getSheets(data, date)) },
+      {
+        name: "bajrang-backup.json",
+        type: "application/json",
+        content: new TextEncoder().encode(json),
+      },
+      {
+        name: "bajrang-backup.xlsx",
+        type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        content: createXlsx(getSheets(data, date)),
+      },
     ],
   };
 }
 
-// For browsers that cannot write to a folder: unpacking it gives the folders.
-export const createBackupZip = ({ folder, files }) =>
-  new Blob(
-    [
-      zipSync(
-        Object.fromEntries(
-          files.map(({ name, content }) => [
-            `${BACKUP_FOLDER}/${folder}/${name}`,
-            content,
-          ]),
-        ),
-      ),
-    ],
-    { type: "application/zip" },
-  );
+// For browsers that cannot write to a folder: the files one by one, with the
+// date and time in their names.
+export const getBackupDownloads = ({ folder, files }) =>
+  files.map(({ name, type, content }) => ({
+    name: `${BACKUP_FOLDER} ${folder}${name.slice(name.lastIndexOf("."))}`,
+    blob: new Blob([content], { type }),
+  }));
