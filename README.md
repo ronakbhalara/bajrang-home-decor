@@ -97,6 +97,22 @@ own camera app; computers show a live camera (this needs HTTPS or localhost).
 Photos up to 50 MB are accepted. Before uploading, the browser reduces them to
 at most 2400 px on the longest side, which is sharp enough for a full A4 page.
 
+## WhatsApp
+
+Settings, Connect WhatsApp links the admin's own WhatsApp with a QR code, as a
+linked device like WhatsApp Web. Afterwards a green Send button sends the PDF
+straight to the customer. The normal share button keeps working without it.
+
+This uses [Baileys](https://baileys.wiki), which is not an official WhatsApp
+service: WhatsApp can block a number that uses it. If connecting stops working
+after a change by WhatsApp, update the `baileys` package.
+
+The login is stored encrypted in `whatsapp/session` in Firestore. The key comes
+from `ADMIN_SESSION_SECRET_KEY`; after changing that, connect WhatsApp again.
+
+The server needs up to five minutes per request while a phone is being linked
+(`maxDuration` in `src/app/api/whatsapp`).
+
 ## Main features
 
 - Direct Firestore-backed admin login

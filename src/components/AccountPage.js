@@ -10,13 +10,16 @@ import {
   Plus,
   Printer,
   Search,
+  Send,
   Share2,
   Trash2,
 } from "lucide-react";
 import toast from "react-hot-toast";
 import { PaymentDialog, PurchaseDialog } from "@/components/AccountDialogs";
+import ActionMenu from "@/components/ActionMenu";
 import AccountDocument from "@/components/AccountDocument";
 import PaymentIcon from "@/components/PaymentIcon";
+import { useWhatsApp } from "@/context/WhatsAppContext";
 import {
   deletePayment,
   deletePurchase,
@@ -108,14 +111,6 @@ function Totals({ side, title, billed, paid, balance }) {
         </div>
       </dl>
     </section>
-  );
-}
-
-function IconButton({ icon: Icon, label, ...props }) {
-  return (
-    <button type="button" aria-label={label} title={label} {...props}>
-      <Icon size={17} />
-    </button>
   );
 }
 
@@ -219,6 +214,7 @@ function AccountList({ side, accounts, search, onSearch }) {
 
 function AccountStatement({ account, onPrint, onEdit, onDelete }) {
   const isCustomer = account.side === "customer";
+  const whatsApp = useWhatsApp();
 
   const renderRow = (row) => {
     const isBill = row.kind === "bill";
@@ -261,42 +257,50 @@ function AccountStatement({ account, onPrint, onEdit, onDelete }) {
                 <Eye size={17} />
               </Link>
             ) : null}
-            {canPrint ? (
-              <>
-                <IconButton
-                  icon={Printer}
-                  label={`Print ${noun}`}
-                  onClick={() => onPrint(getRowContent(account, row))}
-                />
-                <IconButton
-                  icon={Download}
-                  label={`Download ${noun} PDF`}
-                  onClick={() => downloadContent(getRowContent(account, row))}
-                />
-                <IconButton
-                  icon={Share2}
-                  label={`Share ${noun} on WhatsApp`}
-                  onClick={() =>
-                    shareAccountOnWhatsApp(getRowContent(account, row))
-                  }
-                />
-              </>
+            {canPrint && whatsApp.connected ? (
+              <button
+                type="button"
+                className="whatsapp-send"
+                onClick={() => whatsApp.sendAccount(getRowContent(account, row))}
+                disabled={whatsApp.sending}
+                aria-label={`Send ${noun} on WhatsApp`}
+                title={`Send ${noun} on WhatsApp`}
+              >
+                <Send size={18} />
+              </button>
             ) : null}
-            {canEdit ? (
-              <>
-                <IconButton
-                  icon={Edit3}
-                  label={`Edit ${noun}`}
-                  onClick={() => onEdit(row)}
-                />
-                <IconButton
-                  icon={Trash2}
-                  label={`Delete ${noun}`}
-                  className="danger"
-                  onClick={() => onDelete(row)}
-                />
-              </>
-            ) : null}
+            <ActionMenu
+              label={`More actions for ${noun} of ${formatDate(row.date)}`}
+              items={[
+                canPrint && {
+                  icon: Printer,
+                  label: `Print ${noun}`,
+                  onClick: () => onPrint(getRowContent(account, row)),
+                },
+                canPrint && {
+                  icon: Download,
+                  label: "Download PDF",
+                  onClick: () => downloadContent(getRowContent(account, row)),
+                },
+                canPrint && {
+                  icon: Share2,
+                  label: "Share on WhatsApp",
+                  onClick: () =>
+                    shareAccountOnWhatsApp(getRowContent(account, row)),
+                },
+                canEdit && {
+                  icon: Edit3,
+                  label: `Edit ${noun}`,
+                  onClick: () => onEdit(row),
+                },
+                canEdit && {
+                  icon: Trash2,
+                  label: `Delete ${noun}`,
+                  danger: true,
+                  onClick: () => onDelete(row),
+                },
+              ]}
+            />
           </div>
         </td>
       </tr>
@@ -336,6 +340,7 @@ function AccountStatement({ account, onPrint, onEdit, onDelete }) {
 // The accounts of one side, or with `accountKey` the statement of one of them.
 export default function AccountPage({ side, accountKey }) {
   const isCustomer = side === "customer";
+  const whatsApp = useWhatsApp();
   const [records, setRecords] = useState(null);
   const [error, setError] = useState("");
   const [search, setSearch] = useState("");
@@ -517,6 +522,19 @@ export default function AccountPage({ side, accountKey }) {
                 <Share2 size={18} />
                 WhatsApp
               </button>
+              {whatsApp.connected ? (
+                <button
+                  type="button"
+                  className="button whatsapp-button"
+                  onClick={() =>
+                    whatsApp.sendAccount(getStatementContent(account))
+                  }
+                  disabled={whatsApp.sending}
+                >
+                  <Send size={18} />
+                  Send on WhatsApp
+                </button>
+              ) : null}
             </>
           ) : null}
           {canAdd && !isCustomer ? (

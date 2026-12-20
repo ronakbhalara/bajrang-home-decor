@@ -33,6 +33,8 @@ const nextConfig = {
   experimental: {
     agentFeedback: true,
   },
+  // Loads WebAssembly files from its own folder.
+  serverExternalPackages: ["baileys"],
   cacheComponents: true,
   partialPrefetching: true,
   turbopack: {

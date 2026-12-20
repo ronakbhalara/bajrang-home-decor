@@ -76,7 +76,10 @@ const loadImageDataUrl = async (url) => {
 
 const toFileName = (name) => `${name.replace(/[^a-zA-Z0-9_.-]/g, "-")}.pdf`;
 
-async function renderPdf(element, { forPrint = false } = {}) {
+async function renderPdf(
+  element,
+  { forPrint = false, scale = 3, quality = 0.94 } = {},
+) {
   const { html2canvas, jsPDF } = await loadPdfTools();
 
   const container = document.createElement("div");
@@ -109,7 +112,7 @@ async function renderPdf(element, { forPrint = false } = {}) {
 
     for (let index = 0; index < pages.length; index += 1) {
       const canvas = await html2canvas(pages[index], {
-        scale: 3,
+        scale,
         useCORS: true,
         backgroundColor: "#ffffff",
         logging: false,
@@ -122,7 +125,7 @@ async function renderPdf(element, { forPrint = false } = {}) {
 
       const box = forPrint ? getPrintBox(pages[index]) : getCenteredBox();
       pdf.addImage(
-        canvas.toDataURL("image/jpeg", 0.94),
+        canvas.toDataURL("image/jpeg", quality),
         "JPEG",
         box.x,
         box.y,
@@ -178,6 +181,30 @@ export const createAccountPdf = async (content, options) => ({
   blob: await renderPdf(<AccountDocument content={content} isPdf />, options),
   fileName: toFileName(content.fileName),
 });
+
+// Some hostings, like Vercel, accept at most 4.5 MB in one request. Only a bill
+// with many photos is bigger, and then its pages are made less sharp.
+const MAX_SEND_SIZE = 4 * 1024 * 1024;
+const SEND_QUALITIES = [
+  {},
+  { scale: 2, quality: 0.85 },
+  { scale: 1.5, quality: 0.7 },
+  { scale: 1.2, quality: 0.5 },
+];
+
+const createSmallPdf = async (createPdf) => {
+  for (const options of SEND_QUALITIES) {
+    const pdf = await createPdf(options);
+    if (pdf.blob.size <= MAX_SEND_SIZE) return pdf;
+  }
+  throw new Error("This PDF is too big to send. Use Share on WhatsApp instead.");
+};
+
+export const createSmallEstimatePdf = (estimate) =>
+  createSmallPdf((options) => createEstimatePdf(estimate, options));
+
+export const createSmallAccountPdf = (content) =>
+  createSmallPdf((options) => createAccountPdf(content, options));
 
 // Downloaded PDFs are often printed for the file, so they have the same free
 // left side as a print. Only PDFs shared with customers are centered.

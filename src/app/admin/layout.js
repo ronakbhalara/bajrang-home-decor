@@ -12,6 +12,7 @@ import {
   PanelLeftClose,
   PanelLeftOpen,
   ReceiptText,
+  Settings,
   UserRound,
   WalletCards,
   X,
@@ -21,6 +22,7 @@ import BackupButton from "@/components/BackupButton";
 import LetterheadWave from "@/components/LetterheadWave";
 import ProtectedRoute from "@/components/ProtectedRoute";
 import { useAuth } from "@/context/AuthContext";
+import { WhatsAppProvider } from "@/context/WhatsAppContext";
 import { preloadEstimates } from "@/lib/firestore";
 import { loadPdfTools } from "@/lib/pdf";
 
@@ -29,6 +31,7 @@ const menu = [
   { label: "Estimate list", href: "/admin/list", icon: ReceiptText },
   { label: "Final bill", href: "/admin/final-bills", icon: FileCheck },
   { label: "Account", href: "/admin/account", icon: WalletCards },
+  { label: "Settings", href: "/admin/settings", icon: Settings },
 ];
 
 const COLLAPSED_KEY = "sidebar-collapsed";
@@ -208,7 +211,9 @@ function AdminShell({ children }) {
 export default function AdminLayout({ children }) {
   return (
     <ProtectedRoute>
-      <AdminShell>{children}</AdminShell>
+      <WhatsAppProvider>
+        <AdminShell>{children}</AdminShell>
+      </WhatsAppProvider>
     </ProtectedRoute>
   );
 }

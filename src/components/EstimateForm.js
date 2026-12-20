@@ -10,6 +10,7 @@ import {
   Plus,
   Printer,
   Save,
+  Send,
   Share2,
   Trash2,
   UploadCloud,
@@ -22,6 +23,7 @@ import GujaratiInput from "@/components/GujaratiInput";
 import PaymentModeField from "@/components/PaymentModeField";
 import PhoneInput from "@/components/PhoneInput";
 import { useAuth } from "@/context/AuthContext";
+import { useWhatsApp } from "@/context/WhatsAppContext";
 import { movePayments } from "@/lib/account-store";
 import { getCustomerOptions } from "@/lib/accounts";
 import {
@@ -163,6 +165,7 @@ export default function EstimateForm({
   finalBill = false,
 }) {
   const router = useRouter();
+  const whatsApp = useWhatsApp();
   const { user } = useAuth();
   const readOnly = mode === "view";
   const [estimateId, setEstimateId] = useState(
@@ -869,6 +872,17 @@ export default function EstimateForm({
             <Share2 size={18} />
             WhatsApp
           </button>
+          {whatsApp.connected ? (
+            <button
+              type="button"
+              className="button whatsapp-button"
+              onClick={() => whatsApp.sendEstimate(documentEstimate)}
+              disabled={whatsApp.sending}
+            >
+              <Send size={18} />
+              Send on WhatsApp
+            </button>
+          ) : null}
           {mode !== "create" && !isFinalBill ? (
             <button
               type="button"

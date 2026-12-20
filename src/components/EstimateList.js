@@ -9,11 +9,14 @@ import {
   FileCheck,
   Printer,
   Search,
+  Send,
   Share2,
   Trash2,
 } from "lucide-react";
 import toast from "react-hot-toast";
+import ActionMenu from "@/components/ActionMenu";
 import EstimateDocument from "@/components/EstimateDocument";
+import { useWhatsApp } from "@/context/WhatsAppContext";
 import {
   deleteEstimate,
   getCachedEstimates,
@@ -48,6 +51,7 @@ const matchesPhone = (phone, query) => {
 export default function EstimateList({ finalBills = false }) {
   const noun = finalBills ? "final bill" : "estimate";
   const router = useRouter();
+  const whatsApp = useWhatsApp();
   const [allEstimates, setAllEstimates] = useState(
     () => getCachedEstimates() || [],
   );
@@ -270,50 +274,51 @@ export default function EstimateList({ finalBills = false }) {
                         >
                           <Eye size={17} />
                         </button>
-                        <button
-                          type="button"
-                          onClick={() =>
-                            router.push(`/admin/estimate?id=${estimate.id}`)
-                          }
-                          aria-label={`Edit ${noun}`}
-                          title={`Edit ${noun}`}
-                        >
-                          <Edit3 size={17} />
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => handleDownload(estimate)}
-                          aria-label="Download PDF"
-                          title="Download PDF"
-                        >
-                          <Download size={17} />
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => handlePrint(estimate)}
-                          aria-label={`Print ${noun}`}
-                          title={`Print ${noun}`}
-                        >
-                          <Printer size={17} />
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => shareOnWhatsApp(estimate)}
-                          aria-label="Share on WhatsApp"
-                          title="Share on WhatsApp"
-                        >
-                          <Share2 size={17} />
-                        </button>
-                        <button
-                          type="button"
-                          className="danger"
-                          onClick={() => handleDelete(estimate)}
-                          disabled={deletingId === estimate.id}
-                          aria-label={`Delete ${noun}`}
-                          title={`Delete ${noun}`}
-                        >
-                          <Trash2 size={17} />
-                        </button>
+                        {whatsApp.connected ? (
+                          <button
+                            type="button"
+                            className="whatsapp-send"
+                            onClick={() => whatsApp.sendEstimate(estimate)}
+                            disabled={whatsApp.sending}
+                            aria-label={`Send ${noun} on WhatsApp`}
+                            title={`Send ${noun} on WhatsApp`}
+                          >
+                            <Send size={18} />
+                          </button>
+                        ) : null}
+                        <ActionMenu
+                          label={`More actions for ${noun} ${estimate.estimateNumber || ""}`}
+                          items={[
+                            {
+                              icon: Edit3,
+                              label: "Edit",
+                              onClick: () =>
+                                router.push(`/admin/estimate?id=${estimate.id}`),
+                            },
+                            {
+                              icon: Download,
+                              label: "Download PDF",
+                              onClick: () => handleDownload(estimate),
+                            },
+                            {
+                              icon: Printer,
+                              label: "Print",
+                              onClick: () => handlePrint(estimate),
+                            },
+                            {
+                              icon: Share2,
+                              label: "Share on WhatsApp",
+                              onClick: () => shareOnWhatsApp(estimate),
+                            },
+                            {
+                              icon: Trash2,
+                              label: "Delete",
+                              danger: true,
+                              disabled: deletingId === estimate.id,
+                              onClick: () => handleDelete(estimate),
+                            },
+                          ]}
+                        />
                       </div>
                     </td>
                   </tr>
