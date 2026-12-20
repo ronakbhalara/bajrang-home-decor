@@ -7,7 +7,6 @@ import {
   calculatePayable,
   getBillRows,
   getBillSummary,
-  getVisibleItems,
 } from "@/lib/format";
 import { groupPhotos, splitPhotoGroups } from "@/lib/photo-groups";
 
@@ -60,8 +59,7 @@ export default function EstimateDocument({
   isPdf = false,
 }) {
   const summary = getBillSummary(estimate);
-  const items = getVisibleItems(estimate.items || [], estimate.isFinalBill);
-  const pages = paginateRows(getBillRows(items), summary.length);
+  const pages = paginateRows(getBillRows(estimate.items || []), summary.length);
   const images = (estimate.images || []).map((image, index) =>
     preparedImages ? { ...image, imageUrl: preparedImages[index] } : image,
   );

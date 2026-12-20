@@ -36,7 +36,6 @@ import {
   formatCurrency,
   getQuantityNumber,
   getToday,
-  getVisibleItems,
   groupItems,
   isHeading,
   serializeQuantity,
@@ -316,7 +315,7 @@ export default function EstimateForm({
     [isFinalBill, items],
   );
 
-  const groups = groupItems(getVisibleItems(items, isFinalBill));
+  const groups = groupItems(items);
   const hasRooms = groups.some(({ heading }) => heading);
 
   const payable = calculatePayable({
@@ -410,8 +409,7 @@ export default function EstimateForm({
   const addSingleItem = () => {
     setItems((currentItems) => {
       const lastGroup = groupItems(currentItems).at(-1);
-      // A final bill does not show the rooms.
-      if (isFinalBill || !lastGroup.heading) {
+      if (!lastGroup.heading) {
         return [...currentItems, createEmptyItem()];
       }
       // The empty row kept ready at the end moves out of the room.
@@ -836,12 +834,7 @@ export default function EstimateForm({
   const addButtons = readOnly ? null : (
     <>
       {renderAddItem(addSingleItem, hasRooms ? "Add single item" : undefined)}
-      {!isFinalBill ? (
-        <button type="button" className="add-item-button" onClick={addRoom}>
-          <Plus size={18} />
-          Add Group
-        </button>
-      ) : null}
+      {renderAddItem(addRoom, "Add Group")}
     </>
   );
 
@@ -1102,7 +1095,9 @@ export default function EstimateForm({
                           </div>
                         </td>
                         <th scope="row">Total</th>
-                        <td className="amount-cell">{formatCurrency(total)}</td>
+                        <td className="amount-cell">
+                          {isFinalBill && !total ? "" : formatCurrency(total)}
+                        </td>
                         {!readOnly ? <td className="action-cell" /> : null}
                       </tr>
                     ) : null}

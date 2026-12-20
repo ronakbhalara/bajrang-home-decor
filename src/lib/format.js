@@ -62,6 +62,7 @@ export const calculateGrandTotal = (items) =>
 export const toAmount = (value) => Math.round((Number(value) || 0) * 100) / 100;
 
 // On a final bill the amounts can be typed, so they are added up as they are.
+// On an estimate they always follow from quantity and rate.
 export const sumItemAmounts = (items) =>
   toAmount(items.reduce((sum, item) => sum + toAmount(item.amount), 0));
 
@@ -97,10 +98,6 @@ export const getBillSummary = ({
 
 export const isHeading = (item) => item.type === "heading";
 
-// A final bill is one plain list. The rooms stay saved but are not shown.
-export const getVisibleItems = (items, isFinalBill) =>
-  isFinalBill ? items.filter((item) => !isHeading(item)) : items;
-
 // Splits the flat list at its headings (rooms). Single items, which are in no
 // room, form groups without a heading: those before the first room, and those
 // after a heading marked as single, which only ends the room above it.
@@ -122,7 +119,7 @@ export const groupItems = (items) => {
   return groups.map((group) => {
     const firstNumber = group.heading ? 1 : singleCount + 1;
     if (!group.heading) singleCount += group.items.length;
-    return { ...group, firstNumber, total: calculateGrandTotal(group.items) };
+    return { ...group, firstNumber, total: sumItemAmounts(group.items) };
   });
 };
 

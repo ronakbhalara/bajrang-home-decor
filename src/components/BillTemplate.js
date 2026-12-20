@@ -82,7 +82,11 @@ const BillTemplate = forwardRef(function BillTemplate(
                 <span>{row.name}</span>
                 <span />
                 <span>{isTotal ? "Total" : ""}</span>
-                <span>{isTotal ? formatAmount(row.amount) : ""}</span>
+                <span>
+                  {isTotal
+                    ? formatCell(row.amount, formatAmount, isFinalBill)
+                    : ""}
+                </span>
               </div>
             );
           }
