@@ -114,12 +114,19 @@ function Page({
 
 function Receipt({ content }) {
   const isCustomer = content.side === "customer";
+  const isDiscount = Boolean(content.isDiscount);
   const balance = getBalanceLine(content.balance);
   const previous = getBalanceLine(content.previousBalance);
 
   return (
     <Page
-      title={isCustomer ? "Payment receipt" : "Payment voucher"}
+      title={
+        isDiscount
+          ? "Discount receipt"
+          : isCustomer
+            ? "Payment receipt"
+            : "Payment voucher"
+      }
       partyLabel={isCustomer ? "Received from" : "Paid to"}
       party={content.party}
       details={[
@@ -133,7 +140,13 @@ function Receipt({ content }) {
     >
       <div className="receipt-amount">
         <div className="receipt-figure">
-          <p>{isCustomer ? "Amount received" : "Amount paid"}</p>
+          <p>
+            {isDiscount
+              ? "Discount amount"
+              : isCustomer
+                ? "Amount received"
+                : "Amount paid"}
+          </p>
           <strong>{rupees(content.amount)}/-</strong>
         </div>
         {getPaymentMode(content.mode) ? (
@@ -157,11 +170,17 @@ function Receipt({ content }) {
         </thead>
         <tbody>
           <tr>
-            <td>{previous.label} before this payment</td>
+            <td>{previous.label} before this {isDiscount ? "discount" : "payment"}</td>
             <td>{formatAmount(previous.amount)}</td>
           </tr>
           <tr>
-            <td>{isCustomer ? "Amount received" : "Amount paid"}</td>
+            <td>
+              {isDiscount
+                ? "Discount"
+                : isCustomer
+                  ? "Amount received"
+                  : "Amount paid"}
+            </td>
             <td>{formatAmount(content.amount)}</td>
           </tr>
         </tbody>
@@ -193,6 +212,7 @@ function Statement({ content }) {
       ]}
       page={pageIndex + 1}
       pageCount={pages.length}
+      signed
     >
       {pageIndex === 0 ? (
         <dl className="statement-summary">
@@ -224,13 +244,17 @@ function Statement({ content }) {
           {rows.map((row) => (
             <tr key={row.id}>
               <td>{formatDate(row.date)}</td>
-              <td>{row.billNumber || "Payment"}</td>
+              <td>{row.billNumber || row.label}</td>
               <td>{row.debit ? formatAmount(row.debit) : ""}</td>
               <td>
                 {row.credit ? (
                   <div className="account-mode-amount">
                     <span>
-                      <PaymentIcon mode={row.mode} />
+                      {row.isDiscount ? (
+                        <span className="account-discount-label">Discount</span>
+                      ) : (
+                        <PaymentIcon mode={row.mode} />
+                      )}
                     </span>
                     <span>{formatAmount(row.credit)}</span>
                   </div>

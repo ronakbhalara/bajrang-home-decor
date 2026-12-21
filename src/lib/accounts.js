@@ -105,7 +105,7 @@ const getPurchaseEntries = (purchase) => {
 const getPaymentEntry = (side, payment, billNumbers) => ({
   id: payment.id,
   kind: "payment",
-  label: "Payment",
+  label: payment.isDiscount ? "Discount" : "Payment",
   party: {
     name: payment.name || "",
     phone: payment.phone || "",
@@ -120,7 +120,8 @@ const getPaymentEntry = (side, payment, billNumbers) => ({
       : "",
   debit: 0,
   credit: toAmount(payment.amount),
-  mode: payment.mode,
+  mode: payment.isDiscount ? "" : payment.mode,
+  isDiscount: Boolean(payment.isDiscount),
   note: payment.note || "",
   // A receipt for the customer, a voucher for the supplier.
   receiptNumber: `${side === "customer" ? "R" : "V"}-${payment.seriesNumber}`,

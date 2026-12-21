@@ -1796,6 +1796,45 @@ textarea:disabled {
   box-shadow: 0 0 0 2px var(--teal);
 }
 
+.payment-modes:disabled label {
+  opacity: 0.45;
+  cursor: not-allowed;
+  background: #f4f5f8;
+}
+
+.dialog-checkbox {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  width: fit-content;
+  color: var(--navy);
+  font-size: 16px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.dialog-checkbox input {
+  width: 18px;
+  height: 18px;
+  margin: 0;
+  accent-color: var(--teal);
+}
+
+.account-discount-tag,
+.account-discount-label {
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+}
+
+.account-discount-tag {
+  padding: 2px 7px;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  background: #f4f5f8;
+}
+
 .payment-modes input,
 .items-table .payment-modes input {
   width: 18px;
@@ -1928,7 +1967,7 @@ body > div > img[src^="data:image/gif"] {
 }
 
 .bill-customer-name {
-  top: 253.5px;
+  top: 196.9px;
   left: 68px;
   width: 478px;
 }
@@ -1941,22 +1980,21 @@ body > div > img[src^="data:image/gif"] {
 }
 
 .bill-number {
-  top: 253.5px;
+  top: 196.9px;
   color: #bf3617;
 }
 
-/* The two things looked for first. Long ones keep the normal size to fit. */
-.bill-customer-name:not(.is-long),
+/* Looked for first. A long one keeps the normal size to fit. */
 .bill-number:not(.is-long) {
   font-size: 22px;
 }
 
 .bill-date {
-  top: 287px;
+  top: 230.4px;
 }
 
 .bill-customer-phone {
-  top: 318px;
+  top: 261.4px;
 }
 
 /* A number with its country code still has to fit. */
@@ -1967,7 +2005,7 @@ body > div > img[src^="data:image/gif"] {
 /* Two ruled lines, which stop before "Date" and "Mobile". */
 .bill-customer-address {
   position: absolute;
-  top: 288.5px;
+  top: 231.9px;
   left: 34px;
   overflow: hidden;
   width: 728px;
@@ -1991,18 +2029,18 @@ body > div > img[src^="data:image/gif"] {
 
 .bill-items {
   position: absolute;
-  top: 386.5px;
+  top: 329.9px;
   left: 32px;
   width: 731px;
 }
 
 .bill-item-row {
   display: grid;
-  height: 26.17px;
+  height: 25.33px;
   grid-template-columns: 29.5px 337.8px 90.4px 106.1px 167.2px;
   font-size: 14px;
   font-weight: 600;
-  line-height: 26px;
+  line-height: 25px;
 }
 
 .bill-item-row span {
@@ -2087,7 +2125,7 @@ body > div > img[src^="data:image/gif"] {
 /* White over the fields and the table of the bill, inside its frame. */
 .account-cover {
   position: absolute;
-  top: 284px;
+  top: 227.4px;
   right: 11px;
   bottom: 5px;
   left: 23px;
@@ -2095,7 +2133,7 @@ body > div > img[src^="data:image/gif"] {
 }
 
 .account-cover.is-top {
-  top: 256px;
+  top: 199.4px;
   right: 72px;
   bottom: auto;
   height: 250px;
@@ -2104,7 +2142,7 @@ body > div > img[src^="data:image/gif"] {
 
 /* The end of a line of the bill, beside the grey corner. */
 .account-cover.is-corner {
-  top: 276px;
+  top: 219.4px;
   right: 26px;
   bottom: auto;
   left: 700px;
@@ -2113,7 +2151,7 @@ body > div > img[src^="data:image/gif"] {
 
 .account-body {
   position: absolute;
-  top: 262px;
+  top: 205.4px;
   left: 42px;
   width: 712px;
 }
@@ -2453,7 +2491,7 @@ body > div > img[src^="data:image/gif"] {
   max-height: 100%;
 }
 
-/* Up to eight photos share a page. PhotoPages.js sets the rows. */
+/* Up to five photos share a page. PhotoPages.js sets the rows. */
 .photo-page {
   display: grid;
   gap: 10px;
@@ -2465,7 +2503,7 @@ body > div > img[src^="data:image/gif"] {
   min-height: 0;
   border: 1.5px solid #1d1a55;
   border-radius: 6px;
-  grid-template-columns: 300px minmax(0, 1fr);
+  grid-template-columns: 360px minmax(0, 1fr);
   grid-template-rows: minmax(0, 1fr);
 }
 

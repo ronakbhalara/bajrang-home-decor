@@ -114,4 +114,7 @@ export function expandPurchase(purchase) {
 
 // The address is on the bill. The name stays, for when the bill is deleted.
 export const compactPayment = ({ address: _address, ...payment }) =>
-  omitEmpty(payment, ["note", "billId", "billNumber"]);
+  omitEmpty(
+    { ...payment, isDiscount: payment.isDiscount || undefined },
+    ["note", "billId", "billNumber", "mode", "isDiscount"],
+  );

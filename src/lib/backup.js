@@ -128,7 +128,7 @@ const createPaymentsTable = (name, side, payments) => {
     ...(isCustomer
       ? [["Bill no.", "text", 14, ({ billNumber }) => billNumber]]
       : []),
-    ["Paid by", "text", 14, ({ mode }) => getModeLabel(mode)],
+    ["Paid by", "text", 14, ({ mode, isDiscount }) => isDiscount ? "Discount" : getModeLabel(mode)],
     ["Note", "text", 40, ({ note }) => note],
     ["Amount", "amount", 18, ({ amount }) => amount, "total"],
   ]);

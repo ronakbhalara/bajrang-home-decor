@@ -122,6 +122,7 @@ export function PaymentDialog({ side, account, record, onClose, onSaved }) {
   const bills = account.rows.filter((row) => row.kind === "bill");
   const [amount, setAmount] = useState(record?.amount || "");
   const [date, setDate] = useState(record?.date || getToday());
+  const [isDiscount, setIsDiscount] = useState(Boolean(record?.isDiscount));
   const [mode, setMode] = useState(record?.mode || "");
   // A supplier is paid for the whole account, so there is no bill to choose. For
   // a customer the newest bill is the likely one for a new payment.
@@ -137,7 +138,7 @@ export function PaymentDialog({ side, account, record, onClose, onSaved }) {
     const error =
       (value <= 0 && "Enter the amount.") ||
       (!date && "Date is required.") ||
-      (!mode && "Choose Cash or Google Pay.");
+      (!isDiscount && !mode && "Choose Cash or Google Pay.");
     if (error) {
       toast.error(error);
       return;
@@ -161,7 +162,8 @@ export function PaymentDialog({ side, account, record, onClose, onSaved }) {
           amount: value,
           date,
           note: note.trim(),
-          mode,
+          mode: isDiscount ? "" : mode,
+          isDiscount,
           billId,
           // Kept for when the bill is deleted.
           billNumber:
@@ -171,7 +173,7 @@ export function PaymentDialog({ side, account, record, onClose, onSaved }) {
         },
         record?.id,
       );
-      toast.success("Payment saved.");
+      toast.success(isDiscount ? "Discount saved." : "Payment saved.");
       onSaved();
     } catch (saveError) {
       toast.error(saveError?.message || "The entry could not be saved.");
@@ -212,7 +214,20 @@ export function PaymentDialog({ side, account, record, onClose, onSaved }) {
             onChange={(event) => setDate(event.target.value)}
           />
         </div>
-        <PaymentModeField value={mode} onChange={setMode} name="paymentMode" />
+        <label className="dialog-checkbox is-full">
+          <input
+            type="checkbox"
+            checked={isDiscount}
+            onChange={(event) => setIsDiscount(event.target.checked)}
+          />
+          <span>Is discount</span>
+        </label>
+        <PaymentModeField
+          value={isDiscount ? "" : mode}
+          onChange={setMode}
+          name="paymentMode"
+          disabled={isDiscount}
+        />
         {hasBillChoice ? (
           <div className="field">
             <label htmlFor="paymentBill">For bill no.</label>

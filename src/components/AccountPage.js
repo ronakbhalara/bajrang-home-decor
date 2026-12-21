@@ -61,6 +61,7 @@ const getRowContent = (account, row) =>
         date: row.date,
         amount: row.credit,
         mode: row.mode,
+        isDiscount: Boolean(row.isDiscount),
         billNumber: row.billNumber,
         note: row.note,
         previousBalance: row.previousBalance,
@@ -227,7 +228,7 @@ function AccountStatement({ account, onPrint, onEdit, onDelete }) {
       <tr key={row.id}>
         <td data-label="Date">{formatDate(row.date)}</td>
         <td className="account-bill-number" data-label="Bill no.">
-          {row.billNumber || "Payment"}
+          {row.billNumber || row.label}
           {row.note ? <span>{row.note}</span> : null}
         </td>
         <td className="is-amount" data-label="Amount">
@@ -236,7 +237,11 @@ function AccountStatement({ account, onPrint, onEdit, onDelete }) {
         <td className="is-amount" data-label="Credit">
           {row.credit ? (
             <div className="account-credit">
-              <PaymentIcon mode={row.mode} height={18} />
+              {row.isDiscount ? (
+                <span className="account-discount-tag">Discount</span>
+              ) : (
+                <PaymentIcon mode={row.mode} height={18} />
+              )}
               {formatCurrency(row.credit)}
             </div>
           ) : (

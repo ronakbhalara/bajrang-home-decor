@@ -5,7 +5,7 @@ import { forwardRef } from "react";
 import PaymentIcon from "@/components/PaymentIcon";
 import { formatAmount, formatQuantity } from "@/lib/format";
 
-export const ROW_COUNT = 23;
+export const ROW_COUNT = 26;
 
 const formatBillDate = (date) => {
   if (!date) return "";

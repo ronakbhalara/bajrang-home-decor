@@ -96,7 +96,7 @@ export const checkBill = object(
   ["customerName", "address", "date", "items", "grandTotal"],
 );
 
-export const checkPayment = object(
+const checkPaymentFields = object(
   {
     name: text(500),
     phone: checkPhone,
@@ -104,12 +104,21 @@ export const checkPayment = object(
     amount,
     date,
     note: text(2000),
-    mode: oneOf("cash", "online"),
+    mode: paymentMode,
+    isDiscount: flag,
     billId: text(64),
     billNumber: text(100),
   },
-  ["phone", "amount", "date", "mode"],
+  ["phone", "amount", "date"],
 );
+
+export const checkPayment = (value, field = "record") => {
+  const payment = checkPaymentFields(value, field);
+  if (!payment.isDiscount && payment.mode !== "cash" && payment.mode !== "online") {
+    fail("mode");
+  }
+  return payment;
+};
 
 export const checkPurchase = object(
   {

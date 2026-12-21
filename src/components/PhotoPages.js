@@ -1,15 +1,16 @@
 /* eslint-disable @next/next/no-img-element */
 
-// A page has room for eight photos. With seven or fewer they are a bit larger.
-const MAX_ROWS = 8;
-const MIN_ROWS = 7;
+// A page has room for five photos, so they print large. A page with fewer keeps
+// the same row size.
+const MAX_ROWS = 5;
+const MIN_ROWS = 5;
 
-// The space for text in a note on the 794px wide page with eight rows, without
+// The space for text in a note on the 794px wide page with five rows, without
 // padding and bullets. See .photo-page in globals.css.
-const ROW_HEIGHT = 124;
+const ROW_HEIGHT = 205;
 const ROW_GAP = 10;
 const NOTE_PADDING = 20;
-const NOTE_WIDTH = 375;
+const NOTE_WIDTH = 315;
 const LINE_HEIGHT = 1.4;
 
 // Every line of a note is a bullet point. Bullets typed by hand are dropped, so
