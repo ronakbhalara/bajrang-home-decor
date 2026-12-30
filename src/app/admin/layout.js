@@ -5,8 +5,10 @@ import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
+  CalendarClock,
   FileCheck,
   FilePlus2,
+  IndianRupee,
   LogOut,
   Menu,
   PanelLeftClose,
@@ -31,6 +33,8 @@ const menu = [
   { label: "Estimate list", href: "/admin/list", icon: ReceiptText },
   { label: "Final bill", href: "/admin/final-bills", icon: FileCheck },
   { label: "Account", href: "/admin/account", icon: WalletCards },
+  { label: "Follow Up", href: "/admin/follow-up", icon: CalendarClock },
+  { label: "Kharcho", href: "/admin/kharcho", icon: IndianRupee },
   { label: "Settings", href: "/admin/settings", icon: Settings },
 ];
 

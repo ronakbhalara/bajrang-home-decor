@@ -1,7 +1,12 @@
 "use client";
 
 import toast from "react-hot-toast";
-import { createAccountPdf, createEstimatePdf, downloadBlob } from "@/lib/pdf";
+import {
+  createAccountPdf,
+  createEstimatePdf,
+  createFollowUpPdf,
+  downloadBlob,
+} from "@/lib/pdf";
 
 // iPhones and iPads add their own margins, web address and page number to a
 // printed web page, which makes the bill small. A PDF is printed as it is.
@@ -15,6 +20,9 @@ export const printEstimate = (estimate, printPage) =>
 
 export const printAccount = (content, printPage) =>
   print(() => createAccountPdf(content, { forPrint: true }), printPage);
+
+export const printFollowUp = (followUp, printPage) =>
+  print(() => createFollowUpPdf(followUp, { forPrint: true }), printPage);
 
 async function print(createPdf, printPage) {
   if (!isAppleMobile()) {

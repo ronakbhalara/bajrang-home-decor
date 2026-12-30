@@ -140,6 +140,60 @@ export const getBillRows = (items) =>
       : rows;
   });
 
+const sumPageRows = (rows) =>
+  sumItemAmounts(rows.filter(({ type }) => type === "item").map(({ item }) => item));
+
+// After the first page: one line for all the pages before, and one for this page.
+// So a long bill has no more lines than a short one.
+const PAGE_LINE_COUNT = 2;
+
+const getPageLines = (amounts) => {
+  const page = amounts.length;
+  if (page < 2) return [];
+  return [
+    {
+      name: page > 2 ? `Page 1 - ${page - 1}` : "Page 1",
+      amount: toAmount(amounts.slice(0, -1).reduce((sum, amount) => sum + amount, 0)),
+    },
+    { name: `Page ${page}`, amount: amounts.at(-1) },
+    // A page without items, such as one with only a room total, has no line.
+  ].filter(({ amount }) => amount);
+};
+
+/**
+ * Splits the printed lines into pages of `rowCount` rows. Each page gets its
+ * page lines and the total up to and including it. The last page also needs
+ * room for the summary lines.
+ */
+export const getBillPages = (rows, rowCount, summaryLength = 0, showPageTotals = true) => {
+  const getReserved = (pageNumber) =>
+    showPageTotals && pageNumber > 1 ? PAGE_LINE_COUNT : 0;
+  const pages = [[]];
+  rows.forEach((row) => {
+    let page = pages.at(-1);
+    const capacity = rowCount - getReserved(pages.length);
+    // A room name never stands alone at the bottom of a page.
+    if (page.length >= (row.type === "heading" ? capacity - 1 : capacity)) {
+      page = [];
+      pages.push(page);
+    }
+    page.push(row);
+  });
+  if (pages.at(-1).length + getReserved(pages.length) + summaryLength > rowCount) {
+    pages.push([]);
+  }
+
+  const amounts = pages.map(sumPageRows);
+  return pages.map((pageRows, index) => {
+    const soFar = amounts.slice(0, index + 1);
+    return {
+      rows: pageRows,
+      pageLines: showPageTotals ? getPageLines(soFar) : [],
+      total: toAmount(soFar.reduce((sum, amount) => sum + amount, 0)),
+    };
+  });
+};
+
 export const createHeading = () => ({
   id: crypto.randomUUID(),
   type: "heading",

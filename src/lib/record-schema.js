@@ -42,7 +42,7 @@ const object = (fields, required = []) => (value, field = "record") => {
 };
 
 const date = matching(/^\d{4}-\d{2}-\d{2}$/);
-const paymentMode = oneOf("", "cash", "online");
+const paymentMode = oneOf("", "cash", "online", "cheque");
 const quantity = (value, field) =>
   typeof value === "number" ? amount(value, field) : text(50)(value, field);
 
@@ -114,7 +114,7 @@ const checkPaymentFields = object(
 
 export const checkPayment = (value, field = "record") => {
   const payment = checkPaymentFields(value, field);
-  if (!payment.isDiscount && payment.mode !== "cash" && payment.mode !== "online") {
+  if (!payment.isDiscount && !payment.mode) {
     fail("mode");
   }
   return payment;
@@ -133,4 +133,39 @@ export const checkPurchase = object(
     note: text(2000),
   },
   ["name", "phone", "date", "items", "total"],
+);
+
+const stroke = object(
+  {
+    d: matching(/^M[0-9 LZM]{1,6100}$/),
+    color: matching(/^#[0-9a-f]{6}$/),
+    width: amount,
+  },
+  ["d", "color", "width"],
+);
+const strokes = listOf(stroke, 1500);
+
+export const checkFollowUp = (value, field = "record") => {
+  const followUp = object(
+    {
+      type: oneOf("shop", "online"),
+      customerName: text(500),
+      address: text(1000),
+      date,
+      followUpDate: date,
+      products: listOf(text(500), 40),
+      sketch: strokes,
+    },
+    ["type", "customerName", "date", "followUpDate", "products", "sketch"],
+  )(value, field);
+  // One database document holds at most 1 MiB.
+  if (JSON.stringify(followUp).length > 700000) {
+    throw new InvalidRecordError("The sketch is too big. Clear a part of it.");
+  }
+  return followUp;
+};
+
+export const checkExpense = object(
+  { name: text(500), date, amount, note: text(2000) },
+  ["name", "date", "amount"],
 );

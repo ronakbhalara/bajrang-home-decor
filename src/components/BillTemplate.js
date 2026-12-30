@@ -26,14 +26,15 @@ const BillTemplate = forwardRef(function BillTemplate(
     date = "",
     rows = [],
     total = 0,
+    pageLines = [],
     summary = [],
     isFinalBill = false,
   },
   ref,
 ) {
-  // The summary takes the last rows, right above the total.
+  // The page totals and the summary take the last rows, right above the total.
   const lines = Array.from(
-    { length: ROW_COUNT - summary.length },
+    { length: ROW_COUNT - pageLines.length - summary.length },
     (_, index) => rows[index],
   );
 
@@ -111,6 +112,15 @@ const BillTemplate = forwardRef(function BillTemplate(
             </div>
           );
         })}
+        {pageLines.map(({ name, amount }) => (
+          <div className="bill-item-row is-total" key={name}>
+            <span />
+            <span>{name}</span>
+            <span />
+            <span>Total</span>
+            <span>{formatAmount(amount)}</span>
+          </div>
+        ))}
         {summary.map(({ label, amount, mode }) => (
           <div className="bill-item-row" key={label}>
             <span />

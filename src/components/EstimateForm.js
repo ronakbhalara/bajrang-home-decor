@@ -673,7 +673,7 @@ export default function EstimateForm({
         return "Discount and advance cannot be more than the bill amount.";
       }
       if (Number(advanceAmount) > 0 && !advanceMode) {
-        return "Choose how the advance was paid: Cash or Google Pay.";
+        return "Choose how the advance was paid: Cash, Google Pay or Cheque.";
       }
     }
     return "";

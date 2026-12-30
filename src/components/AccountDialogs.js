@@ -20,7 +20,7 @@ import {
 import { getPhoneKey } from "@/lib/accounts";
 import { toWhatsAppNumber } from "@/lib/phone";
 
-function Dialog({ title, wide = false, saving, onClose, onSubmit, children }) {
+export function Dialog({ title, wide = false, saving, onClose, onSubmit, children }) {
   const dialogRef = useRef(null);
 
   useEffect(() => {
@@ -138,7 +138,7 @@ export function PaymentDialog({ side, account, record, onClose, onSaved }) {
     const error =
       (value <= 0 && "Enter the amount.") ||
       (!date && "Date is required.") ||
-      (!isDiscount && !mode && "Choose Cash or Google Pay.");
+      (!isDiscount && !mode && "Choose Cash, Google Pay or Cheque.");
     if (error) {
       toast.error(error);
       return;
@@ -314,7 +314,7 @@ export function PurchaseDialog({ account, record, options, onClose, onSaved }) {
       ((!filled.length || hasInvalidItem) &&
         "Every item needs a description, a quantity such as 2 or 2 mt, and a valid rate.") ||
       (paid < 0 && "The paid amount cannot be negative.") ||
-      (paid > 0 && !paidMode && "Choose Cash or Google Pay.");
+      (paid > 0 && !paidMode && "Choose Cash, Google Pay or Cheque.");
     if (error) {
       toast.error(error);
       return;

@@ -1189,6 +1189,11 @@ textarea:disabled {
   font-weight: 600;
 }
 
+.list-customer span.is-wrapped {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
 .list-customer span {
   display: block;
   overflow: hidden;
@@ -1909,6 +1914,349 @@ textarea:disabled {
 .dialog-balance strong {
   color: var(--red);
   font-size: 19px;
+}
+
+/* Follow up */
+
+.follow-tabs button {
+  padding: 9px 26px;
+  border: 0;
+  border-radius: 6px 6px 0 0;
+  background: transparent;
+  color: var(--navy);
+  font-size: 18px;
+  font-weight: 600;
+}
+
+.follow-tabs button:hover {
+  background: #fff;
+}
+
+.follow-tabs button[aria-pressed="true"] {
+  background: var(--navy);
+  color: #fff;
+}
+
+.follow-filters {
+  flex-wrap: wrap;
+}
+
+.follow-filters .search-field {
+  min-width: 240px;
+}
+
+.follow-statuses {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 0 28px 18px;
+}
+
+.follow-status {
+  min-height: 40px;
+  padding: 4px 16px;
+  border: 1.5px solid var(--navy);
+  border-radius: 20px;
+  background: #fff;
+  color: var(--navy);
+  font-weight: 600;
+}
+
+.follow-status[aria-pressed="true"] {
+  background: var(--navy);
+  color: #fff;
+}
+
+.follow-clear {
+  border: 0;
+  background: transparent;
+  color: var(--teal);
+  font-weight: 600;
+  text-decoration: underline;
+}
+
+/* Each status has one colour: its button, its rows and their label. */
+.is-today {
+  --status: var(--green);
+  --status-tint: #dcf2e3;
+}
+
+.is-late {
+  --status: var(--red);
+  --status-tint: #fbe0da;
+}
+
+.is-upcoming {
+  --status: var(--teal);
+  --status-tint: #e3f0f6;
+}
+
+.follow-status:is(.is-today, .is-late, .is-upcoming) {
+  border-color: var(--status);
+  background: var(--status-tint);
+  color: var(--status);
+}
+
+.follow-status:is(.is-today, .is-late, .is-upcoming)[aria-pressed="true"] {
+  background: var(--status);
+  color: #fff;
+}
+
+.follow-list tbody tr,
+.follow-list tbody tr:hover {
+  background: var(--status-tint);
+  box-shadow: inset 6px 0 0 var(--status);
+}
+
+.follow-list tbody tr:hover {
+  filter: brightness(0.97);
+}
+
+.follow-badge {
+  display: block;
+  color: var(--status);
+  font-size: 15px;
+  font-weight: 700;
+}
+
+.follow-back {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--teal);
+  font-weight: 600;
+}
+
+.follow-fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 18px 24px;
+}
+
+.follow-fields .is-full {
+  grid-column: 1 / -1;
+}
+
+.sketch-pad {
+  max-width: 900px;
+  margin-top: 12px;
+}
+
+.sketch-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+.sketch-tool {
+  display: inline-flex;
+  min-height: 44px;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 14px;
+  border: 1px solid var(--field);
+  border-radius: 6px;
+  background: #fff;
+  color: var(--navy);
+  font-weight: 600;
+}
+
+.sketch-tool[aria-pressed="true"] {
+  border-color: var(--navy);
+  background: var(--navy);
+  color: #fff;
+}
+
+.sketch-colors {
+  display: inline-flex;
+  gap: 8px;
+  padding: 0 6px;
+}
+
+.sketch-color {
+  width: 34px;
+  height: 34px;
+  border: 3px solid #fff;
+  border-radius: 50%;
+  box-shadow: 0 0 0 1px var(--field);
+}
+
+.sketch-color[aria-pressed="true"] {
+  box-shadow: 0 0 0 3px var(--teal);
+}
+
+/* touch-action stops the page from scrolling while a finger draws. */
+.sketch-canvas {
+  display: block;
+  width: 100%;
+  aspect-ratio: 7 / 5;
+  border: 1.5px solid var(--navy);
+  border-radius: 6px;
+  background: #fff;
+  cursor: crosshair;
+  touch-action: none;
+  user-select: none;
+}
+
+.sketch-pad + .form-actions,
+.image-upload-section + .form-actions {
+  margin-top: 20px;
+}
+
+/* The printed follow up, on the same 794x1123 grid as the bill. */
+.follow-sheet-title {
+  position: absolute;
+  top: 32px;
+  left: 32px;
+  display: flex;
+  width: 730px;
+  height: 52px;
+  align-items: center;
+  justify-content: space-between;
+  border-bottom: 3px solid #1d1a55;
+  color: #1d1a55;
+}
+
+.follow-sheet-title strong {
+  font-size: 28px;
+  line-height: 40px;
+}
+
+.follow-sheet-title span {
+  color: #bf3617;
+  font-size: 18px;
+  font-weight: 700;
+  line-height: 30px;
+}
+
+.follow-sheet-field {
+  position: absolute;
+  display: flex;
+  overflow: hidden;
+  height: 40px;
+  gap: 8px;
+  border-bottom: 1px solid #a3a2bd;
+  font-size: 17px;
+  line-height: 36px;
+}
+
+.follow-sheet-field b {
+  flex: 0 0 auto;
+  color: #1d1a55;
+  font-size: 13px;
+}
+
+.follow-sheet-field span {
+  overflow: hidden;
+  min-width: 0;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.follow-sheet-field.is-name {
+  top: 100px;
+  left: 32px;
+  width: 500px;
+}
+
+.follow-sheet-field.is-date {
+  top: 100px;
+  left: 552px;
+  width: 210px;
+}
+
+/* Two lines, for a long address. */
+.follow-sheet-field.is-address {
+  top: 148px;
+  left: 32px;
+  width: 730px;
+  height: 58px;
+  line-height: 27px;
+}
+
+.follow-sheet-field.is-address b {
+  line-height: 27px;
+}
+
+.follow-sheet-field.is-address span {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.follow-sheet-field.is-follow-date {
+  top: 212px;
+  left: 32px;
+  width: 300px;
+  color: #bf3617;
+}
+
+.follow-sheet-products {
+  position: absolute;
+  left: 32px;
+  display: flex;
+  width: 730px;
+  gap: 10px;
+}
+
+.follow-sheet-products > div {
+  min-width: 0;
+  flex: 1;
+}
+
+.follow-sheet-row {
+  display: grid;
+  height: 24px;
+  grid-template-columns: 40px minmax(0, 1fr);
+  border: solid #a3a2bd;
+  border-width: 0 1px 1px;
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 23px;
+}
+
+.follow-sheet-row span {
+  overflow: hidden;
+  padding: 0 7px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.follow-sheet-row span:first-child {
+  border-right: 1px solid #a3a2bd;
+  text-align: center;
+}
+
+.follow-sheet-row.is-head {
+  height: 30px;
+  border-color: #bf3617;
+  background: #bf3617;
+  color: #fff;
+  line-height: 29px;
+}
+
+.follow-sheet-label {
+  position: absolute;
+  left: 32px;
+  color: #1d1a55;
+  font-size: 15px;
+  font-weight: 700;
+  line-height: 22px;
+}
+
+.follow-sheet-sketch {
+  position: absolute;
+  left: 32px;
+  display: flex;
+  width: 730px;
+  justify-content: center;
+  border: 1px solid #1d1a55;
 }
 
 .empty-state,

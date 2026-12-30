@@ -6,6 +6,7 @@ import { toWhatsAppNumber } from "@/lib/phone";
 export const PAYMENT_MODES = [
   { value: "cash", label: "Cash", icon: "/cash.svg" },
   { value: "online", label: "Google Pay", icon: "/google-pay.svg" },
+  { value: "cheque", label: "Cheque", icon: "/cheque.svg" },
 ];
 
 export const getPaymentMode = (mode) =>

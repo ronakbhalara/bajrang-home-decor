@@ -4,6 +4,8 @@ import { getPhoneKey } from "@/lib/accounts";
 import { compactBill, compactPayment, compactPurchase } from "@/lib/compact";
 import {
   checkBill,
+  checkExpense,
+  checkFollowUp,
   checkId,
   checkPayment,
   checkPhone,
@@ -155,6 +157,42 @@ export const actions = {
 
   deletePayment: async ({ side, id }) => {
     await collection(getPayments(side)).doc(checkId(id, "id")).delete();
+  },
+
+  listFollowUps: () => listRecords(collection("followUps")),
+
+  saveFollowUp: async ({ id, record }) => {
+    const followUp = checkFollowUp(record);
+    if (!id) {
+      await collection("followUps").add({
+        ...followUp,
+        createdAt: FieldValue.serverTimestamp(),
+      });
+      return;
+    }
+    await collection("followUps").doc(checkId(id, "id")).update(followUp);
+  },
+
+  deleteFollowUp: async ({ id }) => {
+    await collection("followUps").doc(checkId(id, "id")).delete();
+  },
+
+  listExpenses: () => listRecords(collection("expenses")),
+
+  saveExpense: async ({ id, record }) => {
+    const expense = checkExpense(record);
+    if (!id) {
+      await collection("expenses").add({
+        ...expense,
+        createdAt: FieldValue.serverTimestamp(),
+      });
+      return;
+    }
+    await collection("expenses").doc(checkId(id, "id")).update(expense);
+  },
+
+  deleteExpense: async ({ id }) => {
+    await collection("expenses").doc(checkId(id, "id")).delete();
   },
 
   // Payments belong to a mobile number. When it is corrected on the only bill

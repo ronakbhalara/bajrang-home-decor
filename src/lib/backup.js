@@ -1,7 +1,14 @@
 import { buildAccounts, getPaymentMode, getPurchaseNumber } from "@/lib/accounts";
 import { callApi } from "@/lib/api";
 import { expandBill, expandPurchase } from "@/lib/compact";
-import { calculatePayable, groupItems, isHeading, toAmount } from "@/lib/format";
+import {
+  calculatePayable,
+  formatDate,
+  getBillSummary,
+  groupItems,
+  isHeading,
+  toAmount,
+} from "@/lib/format";
 import { groupPhotos, splitPhotoGroups } from "@/lib/photo-groups";
 import { createXlsx } from "@/lib/xlsx";
 
@@ -60,17 +67,26 @@ const CONTACT_COLUMNS = [
     "total",
   ],
 ];
-const ITEM_COLUMNS = [
-  ["Description", "text", 44, ({ item }) => item.description],
-  ["Qty / Unit", "quantity", 14, ({ item }) => item.quantity],
-  ["Rate", "amount", 16, ({ item }) => item.rate],
-  ["Amount", "amount", 18, ({ item }) => item.amount, "total"],
-];
 const PURCHASE_COLUMNS = [
   ["Purchase no.", "text", 14, (purchase) => getPurchaseNumber(purchase)],
   ["Date", "date", 14, (purchase) => purchase.date],
   ["Supplier", "text", 28, (purchase) => purchase.name],
 ];
+
+// One table per bill or account, with its name above it, as it is opened in the
+// software. `getTable` gives the title, rows and totals of one record.
+const createGroupedSheet = (name, columns, records, getTable) => {
+  const table = {
+    columns: columns.map(([title, type]) => ({ title, type })),
+  };
+  return {
+    name,
+    widths: columns.map(([, , width]) => width),
+    sections: records.length
+      ? records.map((record) => ({ ...table, ...getTable(record) }))
+      : [{ ...table, rows: [] }],
+  };
+};
 
 // The same columns for a list of { [key]: record, ... }.
 const ofRecord = (key, columns) =>
@@ -81,24 +97,108 @@ const ofRecord = (key, columns) =>
     (row) => getValue(row[key]),
   ]);
 
-const createBillItemsTable = (name, bills) =>
-  createTable(
-    name,
-    bills.flatMap((bill) =>
-      groupItems(bill.items).flatMap(({ heading, items }) =>
-        items.map((item) => ({
-          bill,
-          group: heading?.description || "",
-          item,
-        })),
-      ),
-    ),
-    [
-      ...ofRecord("bill", BILL_COLUMNS),
-      ["Group", "text", 22, ({ group }) => group],
-      ...ITEM_COLUMNS,
-    ],
+const joinDetails = (...details) => details.filter(Boolean).join("  |  ");
+
+const ITEM_COLUMNS = [
+  ["No.", "count", 8],
+  ["Group", "text", 22],
+  ["Description", "text", 48],
+  ["Qty / Unit", "quantity", 14],
+  ["Rate", "amount", 16],
+  ["Amount", "amount", 18],
+];
+
+const getItemRows = (items) =>
+  groupItems(items).flatMap(({ heading, items: groupedItems, firstNumber }) =>
+    groupedItems.map((item, index) => [
+      firstNumber + index,
+      heading?.description || "",
+      item.description,
+      item.quantity,
+      item.rate,
+      item.amount,
+    ]),
   );
+
+const createBillItemsSheet = (name, bills) =>
+  createGroupedSheet(name, ITEM_COLUMNS, bills, (bill) => ({
+    title: joinDetails(
+      `Bill no. ${bill.estimateNumber}`,
+      bill.customerName,
+      bill.customerPhone,
+      formatDate(bill.date),
+      bill.address,
+    ),
+    rows: [
+      ...getItemRows(bill.items),
+      // Sub total, advance and discount, as at the foot of the bill.
+      ...getBillSummary(bill).map(({ label, amount }) => [
+        "", "", label, "", "", amount,
+      ]),
+    ],
+    totals: ["TOTAL", "", "", "", "", calculatePayable(bill)],
+  }));
+
+const createPurchaseItemsSheet = (purchases) =>
+  createGroupedSheet("Purchase items", ITEM_COLUMNS, purchases, (purchase) => ({
+    title: joinDetails(
+      getPurchaseNumber(purchase),
+      purchase.name,
+      purchase.phone,
+      formatDate(purchase.date),
+      purchase.address,
+    ),
+    rows: getItemRows(purchase.items),
+    totals: ["TOTAL", "", "", "", "", purchase.total],
+  }));
+
+const createStatementSheet = (name, accounts) =>
+  createGroupedSheet(
+    name,
+    [
+      ["Date", "date", 14],
+      ["Entry", "text", 20],
+      ["Bill / Receipt no.", "text", 20],
+      ["Paid by", "text", 14],
+      ["Note", "text", 36],
+      ["Amount", "amount", 18],
+      ["Credit", "amount", 18],
+      ["Balance", "amount", 18],
+    ],
+    accounts,
+    ({ party, rows, billed, paid, balance }) => ({
+      title: joinDetails(party.name || "No name", party.phone, party.address),
+      rows: rows.map((row) => [
+        row.date,
+        row.label,
+        row.kind === "bill" ? row.billNumber : row.receiptNumber,
+        getModeLabel(row.mode),
+        row.note || "",
+        row.debit || "",
+        row.credit || "",
+        row.balance,
+      ]),
+      totals: ["TOTAL", "", "", "", "", billed, paid, balance],
+    }),
+  );
+
+const createFollowUpTable = (name, followUps) =>
+  createTable(name, followUps, [
+    ["Customer", "text", 28, ({ customerName }) => customerName],
+    ["Date", "date", 14, ({ date }) => date],
+    ["Follow Up date", "date", 18, ({ followUpDate }) => followUpDate],
+    ["Address", "text", 46, ({ address }) => address],
+    [
+      "Products",
+      "text",
+      60,
+      ({ products }) =>
+        products.map((product, index) => `${index + 1}. ${product}`).join(", "),
+    ],
+    ["Total products", "count", 16, ({ products }) => products.length, "total"],
+    // The drawing itself is in the JSON file.
+    ["Sketch", "text", 10, ({ sketch }) => (sketch.length ? "Yes" : "")],
+  ]);
 
 const createAccountsTable = (name, partyLabel, addressLabel, accounts) =>
   createTable(name, accounts, [
@@ -158,13 +258,22 @@ function getSheets(data, date) {
     }));
   });
 
+  const followUps = [...data.followUps].sort((a, b) =>
+    a.followUpDate.localeCompare(b.followUpDate),
+  );
+  const shopFollowUps = followUps.filter(({ type }) => type === "shop");
+  const onlineFollowUps = followUps.filter(({ type }) => type === "online");
+
+  const expenses = [...data.expenses].sort(byDate);
+
+  // In the order of the menu of the software.
   const tables = [
     createTable("Estimates", estimates, [
       ...BILL_COLUMNS,
       ...CONTACT_COLUMNS,
       ["Total", "amount", 18, calculatePayable, "total"],
     ]),
-    createBillItemsTable("Estimate items", estimates),
+    createBillItemsSheet("Estimate items", estimates),
     createTable("Final bills", finalBills, [
       ...BILL_COLUMNS,
       ...CONTACT_COLUMNS,
@@ -174,7 +283,18 @@ function getSheets(data, date) {
       ["Advance by", "text", 14, ({ advanceMode }) => getModeLabel(advanceMode)],
       ["Total", "amount", 18, calculatePayable, "total"],
     ]),
-    createBillItemsTable("Final bill items", finalBills),
+    createBillItemsSheet("Final bill items", finalBills),
+    {
+      ...createTable("Photos and notes", photos, [
+        ...ofRecord("bill", BILL_COLUMNS),
+        ["Note", "text", 60, ({ note }) => note],
+        ["Photo", "link", 90, ({ url }) => url],
+      ]),
+      totals: null,
+    },
+    createAccountsTable("Customer accounts", "Customer", "Address", customers),
+    createStatementSheet("Customer statement", customers),
+    createPaymentsTable("Customer payments", "customer", customerPayments),
     createTable("Purchases", purchases, [
       ...PURCHASE_COLUMNS,
       ["Mobile no.", "text", 18, ({ phone }) => phone],
@@ -185,25 +305,18 @@ function getSheets(data, date) {
       ["Paid by", "text", 14, ({ paidMode }) => getModeLabel(paidMode)],
       ["Note", "text", 34, ({ note }) => note],
     ]),
-    createTable(
-      "Purchase items",
-      purchases.flatMap((purchase) =>
-        purchase.items.map((item) => ({ purchase, item })),
-      ),
-      [...ofRecord("purchase", PURCHASE_COLUMNS), ...ITEM_COLUMNS],
-    ),
-    createAccountsTable("Customer accounts", "Customer", "Address", customers),
+    createPurchaseItemsSheet(purchases),
     createAccountsTable("Supplier accounts", "Supplier", "Shop name", suppliers),
-    createPaymentsTable("Customer payments", "customer", customerPayments),
+    createStatementSheet("Supplier statement", suppliers),
     createPaymentsTable("Supplier payments", "supplier", supplierPayments),
-    {
-      ...createTable("Photos and notes", photos, [
-        ...ofRecord("bill", BILL_COLUMNS),
-        ["Note", "text", 60, ({ note }) => note],
-        ["Photo", "link", 90, ({ url }) => url],
-      ]),
-      totals: null,
-    },
+    createFollowUpTable("Follow up Shop", shopFollowUps),
+    createFollowUpTable("Follow up Online", onlineFollowUps),
+    createTable("Kharcho", expenses, [
+      ["Date", "date", 14, ({ date }) => date],
+      ["Name", "text", 36, ({ name }) => name],
+      ["Note", "text", 60, ({ note }) => note],
+      ["Amount", "amount", 18, ({ amount }) => amount, "total"],
+    ]),
   ];
 
   const takenAt = `Backup of ${getDateAndTime(date, ":")}`;
@@ -226,6 +339,9 @@ function getSheets(data, date) {
           ["Purchases", purchases, ({ total }) => total],
           ["Customer payments", customerPayments, ({ amount }) => amount],
           ["Supplier payments", supplierPayments, ({ amount }) => amount],
+          ["Follow up Shop", shopFollowUps, null],
+          ["Follow up Online", onlineFollowUps, null],
+          ["Kharcho", expenses, ({ amount }) => amount],
           ["Photos", photos.filter(({ url }) => url), null],
         ].map(([label, records, getValue]) => [
           label,
@@ -258,12 +374,12 @@ function getSheets(data, date) {
 
   return [
     summary,
-    ...tables.map(({ name, widths, ...table }) => ({
+    ...tables.map(({ name, widths, sections, ...table }) => ({
       name,
       title: name.toUpperCase(),
       subtitle: takenAt,
       widths,
-      sections: [table],
+      sections: sections || [table],
     })),
   ];
 }
@@ -273,14 +389,23 @@ function getSheets(data, date) {
  * JSON has the records exactly as they are stored; the Excel file is to read.
  */
 export async function createBackup() {
-  const [estimates, purchases, customerPayments, supplierPayments] =
+  const [estimates, purchases, customerPayments, supplierPayments, followUps, expenses] =
     await Promise.all([
       callApi("listBills"),
       callApi("listPurchases"),
       callApi("listPayments", { side: "customer" }),
       callApi("listPayments", { side: "supplier" }),
+      callApi("listFollowUps"),
+      callApi("listExpenses"),
     ]);
-  const data = { estimates, purchases, customerPayments, supplierPayments };
+  const data = {
+    estimates,
+    purchases,
+    customerPayments,
+    supplierPayments,
+    followUps,
+    expenses,
+  };
   const date = new Date();
   const json = JSON.stringify(
     {

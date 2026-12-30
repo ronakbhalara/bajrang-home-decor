@@ -4,6 +4,7 @@ import { flushSync } from "react-dom";
 import { createRoot } from "react-dom/client";
 import AccountDocument from "@/components/AccountDocument";
 import EstimateDocument from "@/components/EstimateDocument";
+import FollowUpDocument from "@/components/FollowUpDocument";
 import { toWhatsAppNumber } from "@/lib/phone";
 
 // Printers cannot print up to the paper edge, so each page is shrunk to leave a
@@ -180,6 +181,11 @@ export async function createEstimatePdf(estimate, options) {
 export const createAccountPdf = async (content, options) => ({
   blob: await renderPdf(<AccountDocument content={content} isPdf />, options),
   fileName: toFileName(content.fileName),
+});
+
+export const createFollowUpPdf = async (followUp, options) => ({
+  blob: await renderPdf(<FollowUpDocument followUp={followUp} isPdf />, options),
+  fileName: toFileName(`Follow-Up-${followUp.followUpDate || "new"}`),
 });
 
 // Some hostings, like Vercel, accept at most 4.5 MB in one request. Only a bill

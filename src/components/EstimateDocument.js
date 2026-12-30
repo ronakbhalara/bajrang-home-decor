@@ -5,28 +5,11 @@ import BillTemplate, { ROW_COUNT } from "@/components/BillTemplate";
 import PhotoPages from "@/components/PhotoPages";
 import {
   calculatePayable,
+  getBillPages,
   getBillRows,
   getBillSummary,
 } from "@/lib/format";
 import { groupPhotos, splitPhotoGroups } from "@/lib/photo-groups";
-
-// The last page also needs room for the summary lines.
-function paginateRows(rows, summaryLength) {
-  const pages = [[]];
-  rows.forEach((row) => {
-    let page = pages.at(-1);
-    // A room name never stands alone at the bottom of a page.
-    const isFull =
-      page.length >= (row.type === "heading" ? ROW_COUNT - 1 : ROW_COUNT);
-    if (isFull) {
-      page = [];
-      pages.push(page);
-    }
-    page.push(row);
-  });
-  if (pages.at(-1).length + summaryLength > ROW_COUNT) pages.push([]);
-  return pages;
-}
 
 const getImageGridLayout = (count) => {
   if (count <= 1) {
@@ -59,21 +42,23 @@ export default function EstimateDocument({
   isPdf = false,
 }) {
   const summary = getBillSummary(estimate);
-  const pages = paginateRows(getBillRows(estimate.items || []), summary.length);
   const images = (estimate.images || []).map((image, index) =>
     preparedImages ? { ...image, imageUrl: preparedImages[index] } : image,
   );
-  // A final bill without any amount has an empty total, to be written by hand.
-  const total =
-    estimate.isFinalBill && !estimate.grandTotal
-      ? null
-      : calculatePayable(estimate);
+  // A final bill without any amount has empty totals, to be written by hand.
+  const isBlank = estimate.isFinalBill && !estimate.grandTotal;
+  const pages = getBillPages(
+    getBillRows(estimate.items || []),
+    ROW_COUNT,
+    summary.length,
+    !isBlank,
+  );
   const imageLayout = getImageGridLayout(images.length);
   const split = splitPhotoGroups({ ...estimate, images });
 
   return (
     <div className={isPdf ? "pdf-document" : "print-document"}>
-      {pages.map((rows, pageIndex) => (
+      {pages.map(({ rows, pageLines, total }, pageIndex) => (
         <BillTemplate
           key={`bill-${pageIndex}`}
           customerName={estimate.customerName}
@@ -82,8 +67,16 @@ export default function EstimateDocument({
           estimateNumber={estimate.estimateNumber}
           date={estimate.date}
           rows={rows}
+          pageLines={pageLines}
           summary={pageIndex === pages.length - 1 ? summary : []}
-          total={total}
+          // The last page has what is left to pay for the whole bill.
+          total={
+            isBlank
+              ? null
+              : pageIndex === pages.length - 1
+                ? calculatePayable(estimate)
+                : total
+          }
           isFinalBill={estimate.isFinalBill}
           data-pdf-page={isPdf ? "bill" : undefined}
         />
