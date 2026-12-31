@@ -103,11 +103,11 @@ export default function FollowUpPage() {
   // Found by the search and the dates; the status buttons count these.
   const found = ofType
     .filter(
-      ({ customerName, address, products, followUpDate }) =>
+      ({ customerName, customerPhone, address, products, followUpDate }) =>
         (!fromDate || followUpDate >= fromDate) &&
         (!toDate || followUpDate <= toDate) &&
         (!query ||
-          [customerName, address, ...products].some((value) =>
+          [customerName, customerPhone, address, ...products].some((value) =>
             value?.toLowerCase().includes(query),
           )),
     )
@@ -180,7 +180,7 @@ export default function FollowUpPage() {
                 <input
                   value={search}
                   onChange={(event) => setSearch(event.target.value)}
-                  placeholder="Search by name, address or product"
+                  placeholder="Search by name, mobile, address or product"
                   aria-label="Search follow ups"
                 />
               </div>
@@ -248,6 +248,9 @@ export default function FollowUpPage() {
                       <tr key={followUp.id} className={`is-${followUp.status}`}>
                         <td className="list-customer">
                           <strong>{followUp.customerName}</strong>
+                          {followUp.customerPhone ? (
+                            <span>{followUp.customerPhone}</span>
+                          ) : null}
                           <span>{followUp.address}</span>
                         </td>
                         <td className="list-date">{formatDate(followUp.date)}</td>

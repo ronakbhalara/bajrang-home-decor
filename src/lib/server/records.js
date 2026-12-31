@@ -4,7 +4,6 @@ import { getPhoneKey } from "@/lib/accounts";
 import { compactBill, compactPayment, compactPurchase } from "@/lib/compact";
 import {
   checkBill,
-  checkExpense,
   checkFollowUp,
   checkId,
   checkPayment,
@@ -13,6 +12,7 @@ import {
   checkSide,
 } from "@/lib/record-schema";
 import { getDb } from "@/lib/server/db";
+import { expenseActions } from "@/lib/server/expenses";
 
 const PAYMENTS = { customer: "customerPayments", supplier: "supplierPayments" };
 const getPayments = (side) => PAYMENTS[checkSide(side, "side")];
@@ -177,23 +177,7 @@ export const actions = {
     await collection("followUps").doc(checkId(id, "id")).delete();
   },
 
-  listExpenses: () => listRecords(collection("expenses")),
-
-  saveExpense: async ({ id, record }) => {
-    const expense = checkExpense(record);
-    if (!id) {
-      await collection("expenses").add({
-        ...expense,
-        createdAt: FieldValue.serverTimestamp(),
-      });
-      return;
-    }
-    await collection("expenses").doc(checkId(id, "id")).update(expense);
-  },
-
-  deleteExpense: async ({ id }) => {
-    await collection("expenses").doc(checkId(id, "id")).delete();
-  },
+  ...expenseActions,
 
   // Payments belong to a mobile number. When it is corrected on the only bill
   // that has it, the payments go along to the new number.

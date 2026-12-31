@@ -9,6 +9,9 @@ const collections = [
   "customerPayments",
   "supplierPayments",
   "purchases",
+  "followUps",
+  "expenses",
+  "expenseAccounts",
   "users",
   "loginAttempts",
 ];

@@ -7,6 +7,7 @@ import GujaratiInput from "@/components/GujaratiInput";
 import SketchPad from "@/components/SketchPad";
 import { FOLLOW_UP_TYPES, MAX_PRODUCTS, saveFollowUp } from "@/lib/follow-ups";
 import { getToday } from "@/lib/format";
+import { toWhatsAppNumber } from "@/lib/phone";
 
 const createProduct = (name = "") => ({ id: crypto.randomUUID(), name });
 
@@ -15,6 +16,7 @@ export default function FollowUpForm({ followUp, type, onPrint, onClose }) {
   const [form, setForm] = useState(() => ({
     type: followUp?.type || type,
     customerName: followUp?.customerName || "",
+    customerPhone: followUp?.customerPhone || "",
     address: followUp?.address || "",
     date: followUp?.date || getToday(),
     followUpDate: followUp?.followUpDate || "",
@@ -40,6 +42,7 @@ export default function FollowUpForm({ followUp, type, onPrint, onClose }) {
   const getRecord = () => ({
     ...form,
     customerName: form.customerName.trim(),
+    customerPhone: form.customerPhone.trim(),
     address: form.address.trim(),
     products: products.map(({ name }) => name.trim()).filter(Boolean),
     sketch,
@@ -49,6 +52,9 @@ export default function FollowUpForm({ followUp, type, onPrint, onClose }) {
     event.preventDefault();
     const record = getRecord();
     if (!record.customerName) return toast.error("Enter the customer name.");
+    if (record.customerPhone && !toWhatsAppNumber(record.customerPhone)) {
+      return toast.error("Enter a valid 10-digit mobile number.");
+    }
     if (!record.date) return toast.error("Choose the date.");
     if (!record.followUpDate) return toast.error("Choose the Follow Up date.");
 
@@ -107,6 +113,19 @@ export default function FollowUpForm({ followUp, type, onPrint, onClose }) {
               onChange={(value) => setField("customerName", value)}
               placeholder="Enter customer name"
               maxLength={100}
+            />
+          </div>
+          <div className="field">
+            <label htmlFor="followPhone">Mobile no.</label>
+            <input
+              id="followPhone"
+              type="tel"
+              inputMode="tel"
+              autoComplete="off"
+              value={form.customerPhone}
+              onChange={(event) => setField("customerPhone", event.target.value)}
+              placeholder="Enter mobile number"
+              maxLength={20}
             />
           </div>
           <div className="field">

@@ -1,159 +1,78 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import { Edit3, Plus, Search, Trash2 } from "lucide-react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { useState } from "react";
+import { ChevronRight, Plus, Search } from "lucide-react";
 import toast from "react-hot-toast";
 import { Dialog } from "@/components/AccountDialogs";
 import GujaratiInput from "@/components/GujaratiInput";
 import { callApi } from "@/lib/api";
-import { formatCurrency, formatDate, getToday, toAmount } from "@/lib/format";
+import { sumExpenses } from "@/lib/expense-report";
+import { formatCurrency } from "@/lib/format";
+import { useExpenses } from "@/lib/use-expenses";
 
-// Adds an expense, or with `expense` changes it.
-function ExpenseDialog({ expense, onClose, onSaved }) {
-  const [name, setName] = useState(expense?.name || "");
-  const [date, setDate] = useState(expense?.date || getToday());
-  const [amount, setAmount] = useState(expense?.amount || "");
-  const [note, setNote] = useState(expense?.note || "");
+const VIEWS = [
+  { value: "active", label: "Active" },
+  { value: "history", label: "History" },
+];
+
+function AccountDialog({ onClose, onSaved }) {
+  const [name, setName] = useState("");
   const [saving, setSaving] = useState(false);
 
   const submit = async () => {
-    const value = toAmount(amount);
-    const error =
-      (!name.trim() && "Enter the name.") ||
-      (!date && "Date is required.") ||
-      (value <= 0 && "Enter the amount.");
-    if (error) {
-      toast.error(error);
+    if (!name.trim()) {
+      toast.error("Enter the person's name.");
       return;
     }
-
     setSaving(true);
     try {
-      await callApi("saveExpense", {
-        id: expense?.id,
-        record: { name: name.trim(), date, amount: value, note: note.trim() },
+      const id = await callApi("createExpenseAccount", {
+        record: { name: name.trim() },
       });
-      toast.success("Kharcho saved.");
-      onSaved();
-    } catch (saveError) {
-      toast.error(saveError?.message || "The entry could not be saved.");
+      toast.success("Account created.");
+      onSaved(id);
+    } catch (error) {
+      toast.error(error?.message || "The account could not be created.");
       setSaving(false);
     }
   };
 
   return (
-    <Dialog
-      title={expense ? "Edit kharcho" : "Add kharcho"}
-      saving={saving}
-      onClose={onClose}
-      onSubmit={submit}
-    >
-      <div className="dialog-grid">
-        <div className="field is-full">
-          <label htmlFor="expenseName">Name</label>
-          <GujaratiInput
-            id="expenseName"
-            value={name}
-            onChange={setName}
-            maxLength={200}
-            autoFocus
-          />
-        </div>
-        <div className="field">
-          <label htmlFor="expenseDate">Date</label>
-          <input
-            id="expenseDate"
-            type="date"
-            value={date}
-            onChange={(event) => setDate(event.target.value)}
-          />
-        </div>
-        <div className="field">
-          <label htmlFor="expenseAmount">Amount</label>
-          <input
-            id="expenseAmount"
-            type="number"
-            inputMode="decimal"
-            min="0"
-            step="0.01"
-            value={amount}
-            onChange={(event) => setAmount(event.target.value)}
-          />
-        </div>
-        <div className="field is-full">
-          <label htmlFor="expenseNote">Note (optional)</label>
-          <GujaratiInput
-            multiline
-            id="expenseNote"
-            value={note}
-            onChange={setNote}
-            maxLength={1000}
-            rows={2}
-          />
-        </div>
+    <Dialog title="New account" saving={saving} onClose={onClose} onSubmit={submit}>
+      <div className="field">
+        <label htmlFor="accountName">Person name</label>
+        <GujaratiInput
+          id="accountName"
+          value={name}
+          onChange={setName}
+          maxLength={200}
+          autoFocus
+        />
       </div>
     </Dialog>
   );
 }
 
-export default function ExpensePage() {
-  const [expenses, setExpenses] = useState([]);
-  const [loading, setLoading] = useState(true);
+// The dashboard: one card for each person. Closed accounts are in History.
+export default function ExpensePage({ view }) {
+  const router = useRouter();
+  const { data, failed } = useExpenses();
   const [search, setSearch] = useState("");
-  // The open form: { expense } with null for a new one, or null when closed.
-  const [editing, setEditing] = useState(null);
-  // Counts up after a save, to load the list again.
-  const [version, setVersion] = useState(0);
+  const [adding, setAdding] = useState(false);
 
-  useEffect(() => {
-    let active = true;
-    callApi("listExpenses")
-      .then((data) => {
-        if (active) setExpenses(data);
-      })
-      .catch((error) => {
-        if (active) toast.error(error?.message || "The list could not be loaded.");
-      })
-      .finally(() => {
-        if (active) setLoading(false);
-      });
-    return () => {
-      active = false;
-    };
-  }, [version]);
-
-  const handleDelete = async (expense) => {
-    if (
-      !window.confirm(
-        `Delete the kharcho "${expense.name}" of ${formatCurrency(expense.amount)}? This cannot be undone.`,
-      )
-    ) {
-      return;
-    }
-    try {
-      await callApi("deleteExpense", { id: expense.id });
-      setExpenses((current) => current.filter(({ id }) => id !== expense.id));
-      toast.success("Kharcho deleted.");
-    } catch (error) {
-      toast.error(error?.message || "The entry could not be deleted.");
-    }
-  };
-
+  const isHistory = view === "history";
+  const accounts = data?.accounts || [];
+  const ofView = accounts.filter((account) => account.isClosed === isHistory);
   const query = search.trim().toLowerCase();
-  const shown = expenses
-    .filter(
-      ({ name, note = "", date, amount }) =>
-        !query ||
-        [name, note, formatDate(date), String(amount)].some((value) =>
-          value.toLowerCase().includes(query),
-        ),
-    )
-    // The newest comes first.
-    .sort(
-      (left, right) =>
-        right.date.localeCompare(left.date) ||
-        (right.createdAt || 0) - (left.createdAt || 0),
-    );
+  const shown = ofView
+    .filter(({ name }) => !query || name.toLowerCase().includes(query))
+    .sort((left, right) => left.name.localeCompare(right.name))
+    .map((account) => {
+      const own = data.expenses.filter(({ accountId }) => accountId === account.id);
+      return { ...account, count: own.length, total: sumExpenses(own) };
+    });
 
   return (
     <div className="estimate-page">
@@ -161,98 +80,112 @@ export default function ExpensePage() {
         <div>
           <h1>Kharcho</h1>
         </div>
-        <button
-          type="button"
-          className="button primary"
-          onClick={() => setEditing({ expense: null })}
-        >
+        <button type="button" className="button primary" onClick={() => setAdding(true)}>
           <Plus size={18} />
-          Add
+          New account
         </button>
       </div>
 
-      <section className="list-sheet">
-        <div className="list-filters">
-          <div className="search-field">
-            <Search size={18} />
-            <input
-              value={search}
-              onChange={(event) => setSearch(event.target.value)}
-              placeholder="Search by name, note, date or amount"
-              aria-label="Search kharcho"
-            />
-          </div>
+      <div className="account-tabs follow-tabs" role="group" aria-label="Accounts">
+        {VIEWS.map(({ value, label }) => (
+          <button
+            key={value}
+            type="button"
+            aria-pressed={isHistory === (value === "history")}
+            onClick={() =>
+              router.replace(
+                value === "history" ? "/admin/kharcho?view=history" : "/admin/kharcho",
+              )
+            }
+          >
+            {label}
+            {data
+              ? ` (${accounts.filter((a) => a.isClosed === (value === "history")).length})`
+              : ""}
+          </button>
+        ))}
+      </div>
+
+      {ofView.length > 6 ? (
+        <div className="search-field expense-search">
+          <Search size={18} />
+          <input
+            value={search}
+            onChange={(event) => setSearch(event.target.value)}
+            placeholder="Search by name"
+            aria-label="Search accounts"
+          />
         </div>
+      ) : null}
 
-        {loading ? (
-          <div className="page-loading">
-            <div className="spinner" role="status" aria-label="Loading" />
-          </div>
-        ) : shown.length ? (
-          <div className="estimate-list-table-wrap">
-            <table className="estimate-list-table">
-              <thead>
-                <tr>
-                  <th>Name / Note</th>
-                  <th>Date</th>
-                  <th className="list-total">Amount</th>
-                  <th>
-                    <span className="sr-only">Actions</span>
-                  </th>
-                </tr>
-              </thead>
-              <tbody>
-                {shown.map((expense) => (
-                  <tr key={expense.id}>
-                    <td className="list-customer">
-                      <strong>{expense.name}</strong>
-                      {expense.note ? (
-                        <span className="is-wrapped">{expense.note}</span>
-                      ) : null}
-                    </td>
-                    <td className="list-date">{formatDate(expense.date)}</td>
-                    <td className="list-total">{formatCurrency(expense.amount)}</td>
-                    <td className="list-actions">
-                      <div className="table-actions">
-                        <button
-                          type="button"
-                          onClick={() => setEditing({ expense })}
-                          aria-label="Edit kharcho"
-                          title="Edit"
-                        >
-                          <Edit3 size={17} />
-                        </button>
-                        <button
-                          type="button"
-                          className="danger"
-                          onClick={() => handleDelete(expense)}
-                          aria-label="Delete kharcho"
-                          title="Delete"
-                        >
-                          <Trash2 size={17} />
-                        </button>
-                      </div>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        ) : (
+      {!data ? (
+        <section className="list-sheet">
+          {failed ? (
+            <div className="empty-state">
+              <h2>The accounts could not be loaded</h2>
+              <p>Reload the page to try again.</p>
+            </div>
+          ) : (
+            <div className="page-loading">
+              <div className="spinner" role="status" aria-label="Loading" />
+            </div>
+          )}
+        </section>
+      ) : shown.length ? (
+        <ul className="expense-cards">
+          {shown.map((account) => (
+            <li key={account.id}>
+              <Link href={`/admin/kharcho/account?id=${account.id}`} className="expense-card">
+                <span className="expense-card-head">
+                  <strong>{account.name}</strong>
+                  <span className={`expense-status${account.isClosed ? " is-closed" : ""}`}>
+                    {account.isClosed ? "Closed" : "Active"}
+                  </span>
+                </span>
+                <span className="expense-card-total">
+                  <small>Total expenses</small>
+                  {formatCurrency(account.total)}
+                </span>
+                <span className="expense-card-foot">
+                  <span>
+                    {account.count} {account.count === 1 ? "entry" : "entries"}
+                  </span>
+                  <span className="expense-card-view">
+                    View details
+                    <ChevronRight size={18} />
+                  </span>
+                </span>
+              </Link>
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <section className="list-sheet">
           <div className="empty-state">
-            <h2>{expenses.length ? "No matching kharcho" : "No kharcho yet"}</h2>
-            <p>{expenses.length ? "Change the search." : "Press Add to make one."}</p>
+            <h2>
+              {ofView.length
+                ? "No matching account"
+                : isHistory
+                  ? "No closed accounts"
+                  : "No accounts yet"}
+            </h2>
+            <p>
+              {ofView.length
+                ? "Change the search."
+                : isHistory
+                  ? "Accounts you close are kept here."
+                  : "Press New account to make one."}
+            </p>
           </div>
-        )}
-      </section>
+        </section>
+      )}
 
-      {editing ? (
-        <ExpenseDialog
-          expense={editing.expense}
-          onClose={() => setEditing(null)}
-          onSaved={() => {
-            setEditing(null);
-            setVersion((current) => current + 1);
+      {adding ? (
+        <AccountDialog
+          onClose={() => setAdding(false)}
+          onSaved={(id) => {
+            setAdding(false);
+            router.push(`/admin/kharcho/account?id=${id}`);
           }}
         />
       ) : null}

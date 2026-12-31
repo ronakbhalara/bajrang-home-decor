@@ -4,6 +4,7 @@ import toast from "react-hot-toast";
 import {
   createAccountPdf,
   createEstimatePdf,
+  createExpenseReportPdf,
   createFollowUpPdf,
   downloadBlob,
 } from "@/lib/pdf";
@@ -23,6 +24,9 @@ export const printAccount = (content, printPage) =>
 
 export const printFollowUp = (followUp, printPage) =>
   print(() => createFollowUpPdf(followUp, { forPrint: true }), printPage);
+
+export const printExpenseReport = (report, pages, printPage) =>
+  print(() => createExpenseReportPdf(report, pages), printPage);
 
 async function print(createPdf, printPage) {
   if (!isAppleMobile()) {

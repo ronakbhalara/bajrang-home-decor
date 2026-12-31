@@ -4,6 +4,7 @@ import { flushSync } from "react-dom";
 import { createRoot } from "react-dom/client";
 import AccountDocument from "@/components/AccountDocument";
 import EstimateDocument from "@/components/EstimateDocument";
+import { ExpenseReportDocument } from "@/components/ExpenseReport";
 import FollowUpDocument from "@/components/FollowUpDocument";
 import { toWhatsAppNumber } from "@/lib/phone";
 
@@ -97,7 +98,9 @@ async function renderPdf(
     await new Promise((resolve) => requestAnimationFrame(resolve));
 
     const pages = [
-      ...container.querySelectorAll(".bill-template, .estimate-image-page, .account-page"),
+      ...container.querySelectorAll(
+        ".bill-template, .estimate-image-page, .account-page, .report-page",
+      ),
     ];
 
     if (!pages.length) {
@@ -124,7 +127,12 @@ async function renderPdf(
         pdf.addPage("a4", "portrait");
       }
 
-      const box = forPrint ? getPrintBox(pages[index]) : getCenteredBox();
+      // A report has its margins on the page itself, so it fills the sheet.
+      const box = pages[index].matches(".report-page")
+        ? { x: 0, y: 0, width: PAGE_WIDTH, height: PAGE_HEIGHT }
+        : forPrint
+          ? getPrintBox(pages[index])
+          : getCenteredBox();
       pdf.addImage(
         canvas.toDataURL("image/jpeg", quality),
         "JPEG",
@@ -187,6 +195,16 @@ export const createFollowUpPdf = async (followUp, options) => ({
   blob: await renderPdf(<FollowUpDocument followUp={followUp} isPdf />, options),
   fileName: toFileName(`Follow-Up-${followUp.followUpDate || "new"}`),
 });
+
+export const createExpenseReportPdf = async (report, pages) => ({
+  blob: await renderPdf(<ExpenseReportDocument report={report} pages={pages} isPdf />),
+  fileName: toFileName(`Kharcho-${report.from}-to-${report.to}`),
+});
+
+export async function downloadExpenseReportPdf(report, pages) {
+  const { blob, fileName } = await createExpenseReportPdf(report, pages);
+  downloadBlob(blob, fileName);
+}
 
 // Some hostings, like Vercel, accept at most 4.5 MB in one request. Only a bill
 // with many photos is bigger, and then its pages are made less sharp.

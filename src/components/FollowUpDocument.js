@@ -54,6 +54,11 @@ export default function FollowUpDocument({ followUp, isPdf = false }) {
           <span>{formatDate(followUp.followUpDate)}</span>
         </div>
 
+        <div className="follow-sheet-field is-phone">
+          <b>Mobile no.</b>
+          <span>{followUp.customerPhone}</span>
+        </div>
+
         <div className="follow-sheet-products" style={{ top: PRODUCTS_TOP }}>
           {Array.from({ length: columns }, (_, column) => (
             <div key={column}>

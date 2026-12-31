@@ -150,6 +150,7 @@ export const checkFollowUp = (value, field = "record") => {
     {
       type: oneOf("shop", "online"),
       customerName: text(500),
+      customerPhone: checkPhone,
       address: text(1000),
       date,
       followUpDate: date,
@@ -166,6 +167,21 @@ export const checkFollowUp = (value, field = "record") => {
 };
 
 export const checkExpense = object(
-  { name: text(500), date, amount, note: text(2000) },
-  ["name", "date", "amount"],
+  {
+    accountId: checkId,
+    date,
+    amount,
+    note: text(2000),
+  },
+  ["accountId", "date", "amount", "note"],
+);
+
+export const checkFlag = flag;
+
+export const checkExpenseAccount = object(
+  {
+    name: (value, field) =>
+      text(200)(value, field).trim() ? value : fail(field),
+  },
+  ["name"],
 );

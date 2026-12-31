@@ -185,6 +185,7 @@ const createStatementSheet = (name, accounts) =>
 const createFollowUpTable = (name, followUps) =>
   createTable(name, followUps, [
     ["Customer", "text", 28, ({ customerName }) => customerName],
+    ["Mobile no.", "text", 18, ({ customerPhone }) => customerPhone],
     ["Date", "date", 14, ({ date }) => date],
     ["Follow Up date", "date", 18, ({ followUpDate }) => followUpDate],
     ["Address", "text", 46, ({ address }) => address],
@@ -314,7 +315,7 @@ function getSheets(data, date) {
     createTable("Kharcho", expenses, [
       ["Date", "date", 14, ({ date }) => date],
       ["Name", "text", 36, ({ name }) => name],
-      ["Note", "text", 60, ({ note }) => note],
+      ["Description", "text", 60, ({ note }) => note],
       ["Amount", "amount", 18, ({ amount }) => amount, "total"],
     ]),
   ];
@@ -389,14 +390,14 @@ function getSheets(data, date) {
  * JSON has the records exactly as they are stored; the Excel file is to read.
  */
 export async function createBackup() {
-  const [estimates, purchases, customerPayments, supplierPayments, followUps, expenses] =
+  const [estimates, purchases, customerPayments, supplierPayments, followUps, kharcho] =
     await Promise.all([
       callApi("listBills"),
       callApi("listPurchases"),
       callApi("listPayments", { side: "customer" }),
       callApi("listPayments", { side: "supplier" }),
       callApi("listFollowUps"),
-      callApi("listExpenses"),
+      callApi("loadExpenses"),
     ]);
   const data = {
     estimates,
@@ -404,7 +405,8 @@ export async function createBackup() {
     customerPayments,
     supplierPayments,
     followUps,
-    expenses,
+    expenses: kharcho.expenses,
+    expenseAccounts: kharcho.accounts,
   };
   const date = new Date();
   const json = JSON.stringify(

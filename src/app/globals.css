@@ -595,7 +595,8 @@ button:disabled {
 .field select,
 .field textarea,
 .search-field input,
-.date-filter input {
+.date-filter input,
+.date-filter select {
   display: block;
   width: 100%;
   height: 46px;
@@ -2197,6 +2198,12 @@ textarea:disabled {
   color: #bf3617;
 }
 
+.follow-sheet-field.is-phone {
+  top: 212px;
+  left: 352px;
+  width: 410px;
+}
+
 .follow-sheet-products {
   position: absolute;
   left: 32px;
@@ -2899,6 +2906,308 @@ body > div > img[src^="data:image/gif"] {
   display: none;
 }
 
+/* Kharcho: the list's tick boxes and total. */
+.report-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.expense-summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 0 28px 16px;
+}
+
+.expense-summary label,
+.expense-select {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  cursor: pointer;
+}
+
+.expense-summary input,
+.expense-select input {
+  flex: 0 0 auto;
+  width: 20px;
+  height: 20px;
+  margin: 3px 0 0;
+  accent-color: var(--teal);
+}
+
+.expense-select strong {
+  display: block;
+  min-width: 0;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+
+.expense-search {
+  max-width: 420px;
+  margin-bottom: 16px;
+}
+
+.expense-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(280px, 100%), 1fr));
+  gap: 18px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.expense-card {
+  display: flex;
+  height: 100%;
+  flex-direction: column;
+  gap: 14px;
+  padding: 20px 22px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: #fff;
+  color: var(--navy);
+  text-decoration: none;
+  transition: box-shadow 0.15s, border-color 0.15s;
+}
+
+.expense-card:hover,
+.expense-card:focus-visible {
+  border-color: var(--teal);
+  box-shadow: 0 6px 18px rgb(29 26 85 / 12%);
+}
+
+.expense-card-head,
+.expense-card-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.expense-card-head strong {
+  min-width: 0;
+  font-size: 22px;
+  overflow-wrap: anywhere;
+}
+
+.expense-card-total {
+  font-size: 30px;
+  font-weight: 700;
+  line-height: 1.2;
+}
+
+.expense-card-total small {
+  display: block;
+  color: var(--muted);
+  font-size: 15px;
+  font-weight: 500;
+}
+
+.expense-card-foot {
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+}
+
+.expense-card-view {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  color: var(--red);
+  font-weight: 700;
+}
+
+.expense-status {
+  display: inline-block;
+  padding: 1px 12px;
+  border: 1px solid var(--teal);
+  border-radius: 999px;
+  color: var(--teal);
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.expense-status.is-closed {
+  border-color: var(--muted);
+  color: var(--muted);
+}
+
+.expense-totals {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(180px, 100%), 1fr));
+  gap: 12px;
+  margin: 0 0 18px;
+}
+
+.expense-totals > div {
+  padding: 14px 18px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: #fff;
+}
+
+.expense-totals > .is-main {
+  border-color: var(--navy);
+}
+
+.expense-totals dt {
+  color: var(--muted);
+  font-size: 15px;
+}
+
+.expense-totals dd {
+  margin: 0;
+  font-size: 24px;
+  font-weight: 700;
+}
+
+/* Kharcho report: A4 at 794x1123, with 20mm free on the left for the file
+   holes and 12mm on the other sides. Screen, print and PDF use these sizes. */
+.report-preview {
+  overflow: hidden;
+}
+
+.report-preview .report-page {
+  margin: 0 auto 20px;
+  box-shadow: 0 2px 14px rgb(0 0 0 / 18%);
+}
+
+.report-measure {
+  position: absolute;
+  top: 0;
+  left: -10000px;
+  visibility: hidden;
+}
+
+.report-page {
+  position: relative;
+  overflow: hidden;
+  box-sizing: border-box;
+  width: 794px;
+  height: 1123px;
+  padding: 45px 45px 45px 76px;
+  background: #fff;
+  color: #111;
+  font-family: var(--font-montserrat), var(--font-baloo-bhai), Arial, sans-serif;
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 18px;
+  text-align: left;
+}
+
+.report-page dl,
+.report-page dd,
+.report-page p {
+  margin: 0;
+}
+
+/* Padding, not margins, so that the measured height has all the space. */
+.report-head {
+  padding-bottom: 2px;
+}
+
+.report-title {
+  padding-bottom: 8px;
+  border-bottom: 3px solid #1d1a55;
+  color: #1d1a55;
+}
+
+.report-title strong {
+  font-size: 22px;
+  line-height: 30px;
+}
+
+.report-details {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px 24px;
+  padding-top: 10px;
+}
+
+.report-details > div {
+  display: flex;
+  gap: 8px;
+}
+
+.report-details dt {
+  flex: 0 0 105px;
+  color: #444;
+}
+
+.report-details dd {
+  min-width: 0;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+
+.report-head.is-next {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  padding-bottom: 6px;
+  border-bottom: 2px solid #1d1a55;
+  color: #1d1a55;
+}
+
+.report-table {
+  width: 100%;
+  margin-top: 16px;
+  border-collapse: collapse;
+  table-layout: fixed;
+}
+
+.report-table th,
+.report-table td {
+  padding: 5px 7px;
+  border: 1px solid #555;
+  vertical-align: top;
+  overflow-wrap: anywhere;
+}
+
+.report-table th {
+  background: #e6e6ee;
+  font-weight: 700;
+  text-align: left;
+}
+
+.report-table.is-entries th:nth-child(1) {
+  width: 40px;
+}
+
+.report-table.is-entries th:nth-child(2) {
+  width: 86px;
+}
+
+.report-table.is-entries th:nth-child(4) {
+  width: 120px;
+}
+
+.report-table.is-entries th:last-child,
+.report-table.is-entries td:last-child {
+  text-align: right;
+}
+
+.report-table tfoot td {
+  border-top: 2px solid #111;
+  font-size: 14px;
+  font-weight: 800;
+}
+
+.report-table tr {
+  break-inside: avoid;
+}
+
+.report-page-number {
+  position: absolute;
+  right: 45px;
+  bottom: 26px;
+  color: #444;
+  font-size: 11px;
+}
+
 /* Just enough room for the table: tighter cells and shorter addresses. */
 @container (max-width: 1140px) {
   .estimate-list-table th,
@@ -3508,6 +3817,18 @@ body > div > img[src^="data:image/gif"] {
 
   .print-only .bill-template {
     overflow: hidden;
+  }
+
+  /* The report has its margins inside, so it is printed as it is. The preview
+     around it is on the screen only. */
+  .print-only .report-page {
+    width: 210mm;
+    height: 297mm;
+    break-after: page;
+  }
+
+  .print-only .report-page:last-child {
+    break-after: auto;
   }
 
   .print-only .estimate-image-grid {
