@@ -519,6 +519,17 @@ button:disabled {
   color: #fff;
 }
 
+.button.danger {
+  border-color: var(--red);
+  background: #fff;
+  color: var(--red);
+}
+
+.button.danger:hover:not(:disabled) {
+  background: var(--red);
+  color: #fff;
+}
+
 /* The estimate form is laid out like the bill it prints */
 
 .bill-sheet {
@@ -2960,9 +2971,15 @@ body > div > img[src^="data:image/gif"] {
   list-style: none;
 }
 
+.expense-cards li {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
 .expense-card {
   display: flex;
-  height: 100%;
+  flex: 1;
   flex-direction: column;
   gap: 14px;
   padding: 20px 22px;

@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useState } from "react";
 import {
   Archive,
@@ -22,7 +23,7 @@ import {
   sumExpenses,
 } from "@/lib/expense-report";
 import { formatCurrency, formatDate, getToday, toAmount } from "@/lib/format";
-import { useExpenses } from "@/lib/use-expenses";
+import { deleteExpenseAccount, useExpenses } from "@/lib/use-expenses";
 
 // Adds an expense to the account, or with `expense` changes it.
 function ExpenseDialog({ accountId, expense, onClose, onSaved }) {
@@ -104,6 +105,7 @@ function ExpenseDialog({ accountId, expense, onClose, onSaved }) {
 
 // One person's ledger. Nothing of another person is shown or printed here.
 export default function ExpenseAccountPage({ accountId }) {
+  const router = useRouter();
   const { data, failed, reload } = useExpenses();
   const [search, setSearch] = useState("");
   const [fromDate, setFromDate] = useState("");
@@ -215,6 +217,15 @@ export default function ExpenseAccountPage({ accountId }) {
     }
   };
 
+  const handleDeleteAccount = async () => {
+    setChanging(true);
+    if (await deleteExpenseAccount(account, own.length)) {
+      router.replace("/admin/kharcho?view=history");
+    } else {
+      setChanging(false);
+    }
+  };
+
   if (report) {
     return (
       <div className="estimate-page">
@@ -249,6 +260,17 @@ export default function ExpenseAccountPage({ accountId }) {
             {isClosed ? <ArchiveRestore size={18} /> : <Archive size={18} />}
             {isClosed ? "Reopen account" : "Close account"}
           </button>
+          {isClosed ? (
+            <button
+              type="button"
+              className="button danger"
+              onClick={handleDeleteAccount}
+              disabled={changing}
+            >
+              <Trash2 size={18} />
+              Delete account
+            </button>
+          ) : null}
           <button
             type="button"
             className="button secondary"

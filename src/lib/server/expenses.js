@@ -143,6 +143,28 @@ export const expenseActions = {
     });
   },
 
+  // Removes a closed account and all its entries for good. The account goes in
+  // the last step, so a delete that stopped halfway can be run again.
+  deleteExpenseAccount: async ({ id }) => {
+    const reference = accounts().doc(checkId(id, "id"));
+    const own = expenses().where("accountId", "==", reference.id).limit(BATCH_SIZE);
+    let more = true;
+    while (more) {
+      more = await getDb().runTransaction(async (transaction) => {
+        const account = await transaction.get(reference);
+        if (!account.exists) return false;
+        if (!account.data().isClosed) {
+          throw new InvalidRecordError("Close the account before deleting it.");
+        }
+        const entries = await transaction.get(own);
+        entries.docs.forEach((doc) => transaction.delete(doc.ref));
+        if (entries.size === BATCH_SIZE) return true;
+        transaction.delete(reference);
+        return false;
+      });
+    }
+  },
+
   saveExpense: async ({ id, record }) => {
     const expense = checkExpense(record);
     const reference = id ? expenses().doc(checkId(id, "id")) : expenses().doc();

@@ -3,14 +3,14 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import { ChevronRight, Plus, Search } from "lucide-react";
+import { ChevronRight, Plus, Search, Trash2 } from "lucide-react";
 import toast from "react-hot-toast";
 import { Dialog } from "@/components/AccountDialogs";
 import GujaratiInput from "@/components/GujaratiInput";
 import { callApi } from "@/lib/api";
 import { sumExpenses } from "@/lib/expense-report";
 import { formatCurrency } from "@/lib/format";
-import { useExpenses } from "@/lib/use-expenses";
+import { deleteExpenseAccount, useExpenses } from "@/lib/use-expenses";
 
 const VIEWS = [
   { value: "active", label: "Active" },
@@ -58,7 +58,7 @@ function AccountDialog({ onClose, onSaved }) {
 // The dashboard: one card for each person. Closed accounts are in History.
 export default function ExpensePage({ view }) {
   const router = useRouter();
-  const { data, failed } = useExpenses();
+  const { data, failed, reload } = useExpenses();
   const [search, setSearch] = useState("");
   const [adding, setAdding] = useState(false);
 
@@ -156,6 +156,18 @@ export default function ExpensePage({ view }) {
                   </span>
                 </span>
               </Link>
+              {isHistory ? (
+                <button
+                  type="button"
+                  className="button danger"
+                  onClick={async () => {
+                    if (await deleteExpenseAccount(account, account.count)) reload();
+                  }}
+                >
+                  <Trash2 size={18} />
+                  Delete
+                </button>
+              ) : null}
             </li>
           ))}
         </ul>
