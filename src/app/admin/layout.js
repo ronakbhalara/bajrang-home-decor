@@ -34,7 +34,7 @@ const menu = [
   { label: "Final bill", href: "/admin/final-bills", icon: FileCheck },
   { label: "Account", href: "/admin/account", icon: WalletCards },
   { label: "Follow Up", href: "/admin/follow-up", icon: CalendarClock },
-  { label: "Kharcho", href: "/admin/kharcho", icon: IndianRupee },
+  { label: "Expense", href: "/admin/kharcho", icon: IndianRupee },
   { label: "Settings", href: "/admin/settings", icon: Settings },
 ];
 

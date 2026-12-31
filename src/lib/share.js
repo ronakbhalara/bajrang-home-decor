@@ -1,7 +1,11 @@
 "use client";
 
 import toast from "react-hot-toast";
-import { shareAccountPdf, shareEstimatePdf } from "@/lib/pdf";
+import {
+  shareAccountPdf,
+  shareEstimatePdf,
+  shareExpenseReportPdf,
+} from "@/lib/pdf";
 import { toWhatsAppNumber } from "@/lib/phone";
 
 // Contacts are easiest to find by the plain 10-digit number in India.
@@ -19,6 +23,10 @@ export const shareOnWhatsApp = (estimate) =>
 
 export const shareAccountOnWhatsApp = (content) =>
   share(content.party.phone, () => shareAccountPdf(content));
+
+// A report has no number of its own, so the chat is chosen in the share list.
+export const shareExpenseReportOnWhatsApp = (report, pages) =>
+  share("", () => shareExpenseReportPdf(report, pages));
 
 async function share(phoneNumber, sharePdf) {
   const phone = toWhatsAppNumber(phoneNumber);
@@ -52,10 +60,24 @@ async function share(phoneNumber, sharePdf) {
         id: toastId,
       });
     }
-    const { status, openChat } = await sharePdf();
+    const { status, openChat, send } = await sharePdf();
 
     if (status === "shared") {
       toast.success("PDF shared.", { id: toastId });
+    } else if (status === "waiting") {
+      toast(
+        <button
+          type="button"
+          className="toast-link"
+          onClick={() => {
+            toast.dismiss(toastId);
+            send();
+          }}
+        >
+          PDF is ready. Tap to send.
+        </button>,
+        { id: toastId, duration: 30000, icon: null },
+      );
     } else if (status === "unavailable") {
       offerChat("This browser cannot share files.", openChat);
     } else if (status === "cancelled" && openChat) {

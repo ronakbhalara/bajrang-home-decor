@@ -252,6 +252,9 @@ export const shareEstimatePdf = async (estimate) =>
 export const shareAccountPdf = async (content) =>
   sharePdf(await createAccountPdf(content), content.party.phone);
 
+export const shareExpenseReportPdf = async (report, pages) =>
+  sharePdf(await createExpenseReportPdf(report, pages));
+
 async function sharePdf({ blob, fileName }, phoneNumber) {
   const phone = toWhatsAppNumber(phoneNumber);
 
@@ -276,6 +279,18 @@ async function sharePdf({ blob, fileName }, phoneNumber) {
     } catch (error) {
       if (error?.name === "AbortError") {
         return { status: "cancelled", openChat };
+      }
+      // The share list only opens shortly after a tap, and making the PDF can
+      // take longer than that. One more tap opens it.
+      if (error?.name === "NotAllowedError") {
+        const send = async () => {
+          try {
+            await navigator.share(shareData);
+          } catch (retryError) {
+            if (retryError?.name !== "AbortError") downloadBlob(blob, fileName);
+          }
+        };
+        return { status: "waiting", send };
       }
     }
   }

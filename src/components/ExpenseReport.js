@@ -1,12 +1,13 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { ArrowLeft, Download, Printer } from "lucide-react";
+import { ArrowLeft, Download, MessageCircle, Printer } from "lucide-react";
 import toast from "react-hot-toast";
 import { paginateReport } from "@/lib/expense-report";
 import { formatAmount, formatDate } from "@/lib/format";
 import { downloadExpenseReportPdf, waitForImages } from "@/lib/pdf";
 import { printExpenseReport } from "@/lib/print";
+import { shareExpenseReportOnWhatsApp } from "@/lib/share";
 
 // The width of an A4 page on the screen, in pixels.
 const PAGE_WIDTH = 794;
@@ -125,6 +126,7 @@ export default function ExpenseReportPreview({ report, onBack }) {
   const [pages, setPages] = useState(null);
   const [scale, setScale] = useState(1);
   const [downloading, setDownloading] = useState(false);
+  const [sharing, setSharing] = useState(false);
   const measureRef = useRef(null);
   const previewRef = useRef(null);
 
@@ -163,6 +165,12 @@ export default function ExpenseReportPreview({ report, onBack }) {
     }
   };
 
+  const handleWhatsApp = async () => {
+    setSharing(true);
+    await shareExpenseReportOnWhatsApp(report, pages);
+    setSharing(false);
+  };
+
   const allRows = report.rows.map((row, index) => index);
 
   return (
@@ -185,6 +193,15 @@ export default function ExpenseReportPreview({ report, onBack }) {
             >
               <Download size={18} />
               {downloading ? "Preparing..." : "Download PDF"}
+            </button>
+            <button
+              type="button"
+              className="button secondary"
+              onClick={handleWhatsApp}
+              disabled={!pages || sharing}
+            >
+              <MessageCircle size={18} />
+              WhatsApp
             </button>
             <button
               type="button"
