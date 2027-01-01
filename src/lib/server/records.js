@@ -12,6 +12,7 @@ import {
   checkSide,
 } from "@/lib/record-schema";
 import { getDb } from "@/lib/server/db";
+import { employeeActions } from "@/lib/server/employees";
 import { expenseActions } from "@/lib/server/expenses";
 
 const PAYMENTS = { customer: "customerPayments", supplier: "supplierPayments" };
@@ -178,6 +179,8 @@ export const actions = {
   },
 
   ...expenseActions,
+
+  ...employeeActions,
 
   // Payments belong to a mobile number. When it is corrected on the only bill
   // that has it, the payments go along to the new number.

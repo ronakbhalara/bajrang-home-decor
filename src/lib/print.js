@@ -3,6 +3,7 @@
 import toast from "react-hot-toast";
 import {
   createAccountPdf,
+  createEmployeeReportPdf,
   createEstimatePdf,
   createExpenseReportPdf,
   createFollowUpPdf,
@@ -27,6 +28,9 @@ export const printFollowUp = (followUp, printPage) =>
 
 export const printExpenseReport = (report, pages, printPage) =>
   print(() => createExpenseReportPdf(report, pages), printPage);
+
+export const printEmployeeReport = (report, pages, printPage) =>
+  print(() => createEmployeeReportPdf(report, pages), printPage);
 
 async function print(createPdf, printPage) {
   if (!isAppleMobile()) {

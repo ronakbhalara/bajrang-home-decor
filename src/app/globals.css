@@ -3852,3 +3852,194 @@ body > div > img[src^="data:image/gif"] {
     gap: 2mm;
   }
 }
+
+/* Upad: employees, their work and their advances. */
+.employee-line {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.expense-card-total.is-red,
+.expense-card-total.is-red small,
+.expense-totals > .is-red,
+.expense-totals > .is-red dt {
+  color: var(--red);
+}
+
+.expense-totals > .is-red {
+  border-color: var(--red);
+  background: var(--red-tint);
+}
+
+.expense-card-total.is-green,
+.expense-card-total.is-green small,
+.expense-totals > .is-green,
+.expense-totals > .is-green dt {
+  color: var(--green);
+}
+
+.expense-totals > .is-green {
+  border-color: var(--green);
+  background: #dcf2e3;
+}
+
+.employee-table-wrap {
+  overflow-x: auto;
+}
+
+.employee-table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.employee-table th,
+.employee-table td {
+  padding: 10px 14px;
+  border-bottom: 1px solid var(--line);
+  text-align: left;
+  vertical-align: top;
+}
+
+.employee-table th {
+  color: var(--muted);
+  font-size: 15px;
+}
+
+.employee-table .is-amount {
+  text-align: right;
+  white-space: nowrap;
+}
+
+.work-description {
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+
+.work-table tbody {
+  border-bottom: 2px solid var(--navy);
+}
+
+.work-row-total {
+  font-weight: 700;
+}
+
+.work-row-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+  font-size: 19px;
+}
+
+.work-description svg {
+  display: block;
+  width: 100%;
+  max-width: 360px;
+  margin: 6px 0;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: #fff;
+}
+
+.bill-list tbody tr {
+  cursor: pointer;
+}
+
+.bill-list tbody tr:hover {
+  background: #f4f5f8;
+}
+
+.bill-list .table-actions {
+  justify-content: flex-end;
+}
+
+.bill-link {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--teal);
+  font-weight: 700;
+  text-decoration: underline;
+}
+
+.work-row {
+  min-width: 0;
+  margin: 20px 0 0;
+  padding: 14px;
+  border: 1.5px solid var(--navy);
+  border-radius: 8px;
+}
+
+.work-row legend {
+  padding: 0 8px;
+  font-weight: 700;
+}
+
+.work-numbers {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 12px;
+  margin-top: 12px;
+}
+
+.work-numbers .field {
+  flex: 1 1 110px;
+}
+
+.work-amount {
+  flex: 1 1 130px;
+  font-size: 19px;
+  text-align: right;
+}
+
+.work-amount span {
+  display: block;
+  color: var(--muted);
+  font-size: 15px;
+}
+
+.work-total {
+  margin: 16px 0;
+  font-size: 22px;
+  text-align: right;
+}
+
+.report-table.is-employee .is-amount {
+  text-align: right;
+}
+
+.report-table.is-employee tfoot tr.is-red td {
+  color: #bf3617;
+}
+
+.report-table.is-employee tfoot tr.is-green td {
+  color: #1b7a43;
+}
+
+.report-drawing {
+  display: block;
+  margin: 4px 0;
+  border: 1px solid #bbb;
+}
+
+.report-table td.report-work strong {
+  display: block;
+  color: #1d1a55;
+  white-space: pre;
+}
+
+/* The last cell of a qty line is not the last column of the other reports. */
+.report-table.is-employee tbody + tbody {
+  border-top: 2px solid #1d1a55;
+}
+
+.report-row-total td {
+  background: #f2f2f7;
+  font-weight: 800;
+}

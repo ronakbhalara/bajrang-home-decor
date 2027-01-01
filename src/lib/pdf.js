@@ -3,6 +3,7 @@
 import { flushSync } from "react-dom";
 import { createRoot } from "react-dom/client";
 import AccountDocument from "@/components/AccountDocument";
+import { EmployeeReportDocument } from "@/components/EmployeeReport";
 import EstimateDocument from "@/components/EstimateDocument";
 import { ExpenseReportDocument } from "@/components/ExpenseReport";
 import FollowUpDocument from "@/components/FollowUpDocument";
@@ -205,6 +206,20 @@ export async function downloadExpenseReportPdf(report, pages) {
   const { blob, fileName } = await createExpenseReportPdf(report, pages);
   downloadBlob(blob, fileName);
 }
+
+export const createEmployeeReportPdf = async (report, pages) => ({
+  blob: await renderPdf(<EmployeeReportDocument report={report} pages={pages} isPdf />),
+  // The name may be in Gujarati, which toFileName would turn into dashes.
+  fileName: `${report.fileName.replace(/[\\/:*?"<>|\s]+/g, "-")}.pdf`,
+});
+
+export async function downloadEmployeeReportPdf(report, pages) {
+  const { blob, fileName } = await createEmployeeReportPdf(report, pages);
+  downloadBlob(blob, fileName);
+}
+
+export const shareEmployeeReportPdf = async (report, pages) =>
+  sharePdf(await createEmployeeReportPdf(report, pages), report.phone);
 
 // Some hostings, like Vercel, accept at most 4.5 MB in one request. Only a bill
 // with many photos is bigger, and then its pages are made less sharp.

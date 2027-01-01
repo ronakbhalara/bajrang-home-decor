@@ -9,6 +9,7 @@ import {
   isHeading,
   toAmount,
 } from "@/lib/format";
+import { getLines } from "@/lib/employees";
 import { groupPhotos, splitPhotoGroups } from "@/lib/photo-groups";
 import { createXlsx } from "@/lib/xlsx";
 
@@ -320,6 +321,37 @@ function getSheets(data, date) {
     ]),
   ];
 
+  const names = new Map(data.employees.map(({ id, name }) => [id, name]));
+  const employeeWork = [...data.employeeWork].sort(byDate);
+  const employeeAdvances = [...data.employeeAdvances].sort(byDate);
+  tables.push(
+    createTable(
+      "Employee work",
+      employeeWork.flatMap((entry) =>
+        entry.items.flatMap((item, index) =>
+          getLines(item).map((line) => ({ entry, item, line, row: index + 1 })),
+        ),
+      ),
+      [
+        ["Date", "date", 14, ({ entry }) => entry.date],
+        ["Employee", "text", 30, ({ entry }) => names.get(entry.employeeId) || ""],
+        ["Bill no.", "text", 12, ({ entry }) => entry.billNumber],
+        ["Row", "count", 8, ({ row }) => row],
+        ["Description", "text", 50, ({ item }) => item.description],
+        ["Qty / Unit", "quantity", 14, ({ line }) => line.quantity],
+        ["Rate", "amount", 16, ({ line }) => line.rate],
+        ["Amount", "amount", 18, ({ line }) => line.amount, "total"],
+        // The drawing itself is in the JSON file.
+        ["Drawing", "text", 10, ({ item }) => (item.sketch.length ? "Yes" : "")],
+      ],
+    ),
+    createTable("Upad", employeeAdvances, [
+      ["Date", "date", 14, ({ date }) => date],
+      ["Employee", "text", 36, ({ employeeId }) => names.get(employeeId) || ""],
+      ["Amount", "amount", 18, ({ amount }) => amount, "total"],
+    ]),
+  );
+
   const takenAt = `Backup of ${getDateAndTime(date, ":")}`;
   const summary = {
     name: "Summary",
@@ -343,6 +375,8 @@ function getSheets(data, date) {
           ["Follow up Shop", shopFollowUps, null],
           ["Follow up Online", onlineFollowUps, null],
           ["Kharcho", expenses, ({ amount }) => amount],
+          ["Employee work", employeeWork, ({ total }) => total],
+          ["Upad", employeeAdvances, ({ amount }) => amount],
           ["Photos", photos.filter(({ url }) => url), null],
         ].map(([label, records, getValue]) => [
           label,
@@ -390,7 +424,7 @@ function getSheets(data, date) {
  * JSON has the records exactly as they are stored; the Excel file is to read.
  */
 export async function createBackup() {
-  const [estimates, purchases, customerPayments, supplierPayments, followUps, kharcho] =
+  const [estimates, purchases, customerPayments, supplierPayments, followUps, kharcho, staff] =
     await Promise.all([
       callApi("listBills"),
       callApi("listPurchases"),
@@ -398,6 +432,7 @@ export async function createBackup() {
       callApi("listPayments", { side: "supplier" }),
       callApi("listFollowUps"),
       callApi("loadExpenses"),
+      callApi("loadEmployees"),
     ]);
   const data = {
     estimates,
@@ -407,6 +442,9 @@ export async function createBackup() {
     followUps,
     expenses: kharcho.expenses,
     expenseAccounts: kharcho.accounts,
+    employees: staff.employees,
+    employeeWork: staff.work,
+    employeeAdvances: staff.advances,
   };
   const date = new Date();
   const json = JSON.stringify(

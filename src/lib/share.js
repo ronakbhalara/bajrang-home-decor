@@ -3,6 +3,7 @@
 import toast from "react-hot-toast";
 import {
   shareAccountPdf,
+  shareEmployeeReportPdf,
   shareEstimatePdf,
   shareExpenseReportPdf,
 } from "@/lib/pdf";
@@ -27,6 +28,9 @@ export const shareAccountOnWhatsApp = (content) =>
 // A report has no number of its own, so the chat is chosen in the share list.
 export const shareExpenseReportOnWhatsApp = (report, pages) =>
   share("", () => shareExpenseReportPdf(report, pages));
+
+export const shareEmployeeReportOnWhatsApp = (report, pages) =>
+  share(report.phone, () => shareEmployeeReportPdf(report, pages));
 
 async function share(phoneNumber, sharePdf) {
   const phone = toWhatsAppNumber(phoneNumber);

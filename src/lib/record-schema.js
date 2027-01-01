@@ -185,3 +185,59 @@ export const checkExpenseAccount = object(
   },
   ["name"],
 );
+
+export const MAX_WORK_ITEMS = 50;
+// Qty and rate lines in one row.
+export const MAX_WORK_LINES = 30;
+
+export const checkEmployee = object(
+  {
+    name: (value, field) =>
+      text(200)(value, field).trim() ? value : fail(field),
+    phone: checkPhone,
+  },
+  ["name", "phone"],
+);
+
+const workLine = object({ quantity, rate: amount, amount }, [
+  "quantity",
+  "rate",
+  "amount",
+]);
+
+// One row of a work entry: what was done, and its qty and rate lines.
+const workItem = object(
+  {
+    description: text(500),
+    sketch: strokes,
+    lines: listOf(workLine, MAX_WORK_LINES),
+  },
+  ["description", "sketch", "lines"],
+);
+
+export const checkWork = (value, field = "record") => {
+  const work = object(
+    {
+      employeeId: checkId,
+      date,
+      billNumber: text(100),
+      items: listOf(workItem, MAX_WORK_ITEMS),
+    },
+    ["employeeId", "date", "billNumber", "items"],
+  )(value, field);
+  if (!work.items.length || work.items.some((entry) => !entry.lines.length)) {
+    fail("items");
+  }
+  // One database document holds at most 1 MiB.
+  if (JSON.stringify(work).length > 700000) {
+    throw new InvalidRecordError(
+      "The drawings are too big. Save some rows as a second entry.",
+    );
+  }
+  return work;
+};
+
+export const checkAdvance = object(
+  { employeeId: checkId, date, amount },
+  ["employeeId", "date", "amount"],
+);

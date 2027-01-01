@@ -8,6 +8,7 @@ import {
   CalendarClock,
   FileCheck,
   FilePlus2,
+  HandCoins,
   IndianRupee,
   LogOut,
   Menu,
@@ -35,6 +36,7 @@ const menu = [
   { label: "Account", href: "/admin/account", icon: WalletCards },
   { label: "Follow Up", href: "/admin/follow-up", icon: CalendarClock },
   { label: "Expense", href: "/admin/kharcho", icon: IndianRupee },
+  { label: "Upad", href: "/admin/upad", icon: HandCoins },
   { label: "Settings", href: "/admin/settings", icon: Settings },
 ];
 
